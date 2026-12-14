@@ -1,12 +1,12 @@
 {
   "root": ".",
   "include_generated": false,
-  "included_files": 49,
+  "included_files": 50,
   "excluded_generated_files": 0,
   "excluded_sample": [],
   "checks": {
     "file_count": {
-      "value": 49,
+      "value": 50,
       "limit": 50,
       "ok": true
     },
@@ -16,7 +16,7 @@
       "ok": true
     },
     "total_bytes": {
-      "value": 526901,
+      "value": 527193,
       "limit": 2097152,
       "ok": true
     },
@@ -118,6 +118,11 @@
     {
       "file": "examples\\case-minimal\\input\\measurements.csv",
       "bytes": 471,
+      "utf8": true
+    },
+    {
+      "file": "GITHUB_URL.txt",
+      "bytes": 59,
       "utf8": true
     },
     {
@@ -302,7 +307,7 @@
     },
     {
       "file": "SUBMISSION.md",
-      "bytes": 7517,
+      "bytes": 7750,
       "utf8": true
     },
     {
