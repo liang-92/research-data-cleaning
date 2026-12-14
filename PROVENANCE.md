@@ -16,6 +16,8 @@ ZIP 内有一层目录 `01_research-data-cleaning/`，仓库根目录存放的�
 
 除本文件外，仓库内容与冻结包一致。入库时关闭了 `core.autocrlf`，未发生换行符转换；如需逐字节核验，请用 `git cat-file blob` 读取 tag 内对象，不要用工作区检出文件比对。
 
+文件数对账：仓库根 `main` 为 **51** 个文件，等于冻结包内 **50** 个加本文件 `PROVENANCE.md`；`v0.7.1` tag 树为 **50** 个，与 ZIP 内层逐一对应。评审按 tag 数，不按 main 数。
+
 ## v0.7.1 改了什么
 
 相对 `v0.7`：新增 `GITHUB_URL.txt`，修改 `SUBMISSION.md`、`compliance.json`，其余 47 个文件字节不变，脚本零改动。
