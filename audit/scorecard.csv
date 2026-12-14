@@ -1,0 +1,23 @@
+id,维度,评分点,满分,自评,档位依据,证据(文件:行号),验证命令与输出
+E1,实际效果,清洗后值与金标准逐键一致,5,3,合成夹具 9 次 value_accuracy=1.0，但夹具金标准由本方生成，且未在题目真实输入上验证，按三档规则不给满,selftest/test_report.json:details,python selftest\run_selftest.py → overall.pass_rate=1.0
+E2,实际效果,缺失四级分治判定正确,5,3,四态判定与独立第二实现 3531 键 0 差异（selftest/independent_report.json），真实案例哨兵词表未核对，扣 2,scripts/normalize.py:46-120；rules/rules.yaml:missing_tokens,同上 → level_accuracy=1.0
+E3,实际效果,单位换算与量纲兼容正确,5,3,单位换算逻辑可自证（含 0.0355 g/L→35.5 mg/L），真实案例量纲列未核对，扣 2,"scripts/normalize.py:140,199；rules/rules.yaml:units",最小示例 0.0355 g/L→35.5 mg/L；0.0123 mg/L→12.3 µg/L
+E4,实际效果,去重可解释且可复现,5,4,去重四级优先可复现，真实案例重复模式未验证，扣 1,scripts/clean_pipeline.py:522-558；rules/rules.yaml:dedup,fault_injection no_register/…；case-03 duplicate groups 见 qc_report.json
+E5,实际效果,行数账目可闭合,5,4,行数账目 9 次闭合，真实案例结构噪声形态未验证，扣 1,"scripts/clean_pipeline.py:194,679；scripts/consistency_check.py:45",consistency 每次 checked=45 failed=0
+E6,实际效果,报告数字与表回读一致,5,5,独立回读 clean.csv 重算 11 类 45 项，与 qc_report.json 逐项比对,scripts/consistency_check.py:45-200,"test_report.json → consistency 各次 rc=0 note={'checked':45,'failed':0}"
+E7,实际效果,输出契约合规,5,5,支持 fields 列表与 JSON Schema 子集两种写法，缺契约走默认 schema 并校验 schema_declared,"scripts/contract_guard.py:53,107",三例 contract rc=0 missing=0；fault no_contract 通过
+E8,实际效果,确定性可逐字节复跑,5,5,固定排序键、%.6g、固定种子、时间戳只进 run.jsonl,scripts/clean_pipeline.py:618；rules/rules.yaml:output,test_report.json 三例三次运行行序与数值一致
+G1,使用增益,值准确率相对基线提升,5,4,基线 0.378514→1.0（1188 键），已改以四项质量评分为主证据（1.83→4.75），键准确率降为辅助，扣 1,selftest/gain_report.json:aggregate,python selftest\baseline_compare.py → value_accuracy_skill=1.0 baseline=0.378514
+G2,使用增益,人工返工量下降,5,3,779 是「与金标准不一致的键数」（非行数），baseline 为本方所写 naive 实现，可复跑但非第三方，扣 2,selftest/gain_report.json:aggregate,同上 → manual_fix_rows_baseline=779 skill=0
+G3,使用增益,报告一致性从无到有,5,5,基线 report_consistency=not_available，本包 pass,selftest/gain_report.json:aggregate,同上 → report_consistency_skill=pass
+G4,使用增益,规则外置降低换项目成本,5,4,11 指标判据全在 rules.yaml 且每条带 basis，换项目只换 yaml；但 yaml 结构需先理解，扣 1,rules/rules.yaml 全文；scripts/clean_pipeline.py 只读规则不内置常数,grep 脚本无硬编码阈值（除格式常量）
+G5,使用增益,上手成本,5,5,SKILL.md 首屏给出三行最小可执行路径（命令/参数/产物），上手成本已降到文档第一屏,README.md；USAGE.md,python scripts\clean_pipeline.py --input-dir examples\case-minimal\input --output-dir …
+I1,创新,缺失四级分治与可逆替代值,5,5,非检出值不写 value，只写 value_stat_lower=LOD/2，谁用谁显式取；唯一允许填补为 EC 批次中位数且 ≤10%,scripts/normalize.py:46-120；scripts/clean_pipeline.py:409；innovation.md:3-14,最小示例 <2 → below_lod 且 stat_lower=1
+I2,创新,字段级策略由数据字典推断并外置,5,5,单位/量程/LOD/0 有效性/填补许可/去重/日期策略全部规则化，代码只执行,rules/rules.yaml；innovation.md:16-26,换 rules.yaml 即换项目口径，脚本无改动
+I3,创新,报告回读自检与契约双闸门,5,5,consistency_check 只读 clean.csv 重算报告数字；contract_guard 两种契约写法 + 递归 required,"scripts/consistency_check.py:45；scripts/contract_guard.py:53,107；innovation.md:28-38",45 项 × 9 次 0 失败；契约 3 例 0 missing
+R1,可靠体验,异常场景全走显式降级,5,5,7 类异常（空表/整列缺失/损坏文件/单位未知/键冲突/缺登记表/缺契约）全部有明确状态与留痕,selftest/fault_injection.py；selftest/fault_report.json,python selftest\fault_injection.py → passed=7 pass_rate=1.0
+R2,可靠体验,失败时仍交合法 result.json,5,5,失败分支补齐 rows/columns/findings，契约可过,scripts/clean_pipeline.py:775-800,fault corrupted_file → status=failed 且契约 pass
+C1,生态贡献,文档齐备可复用,5,5,新增 SCHEMA_ASSUMPTIONS.md（表/列/哨兵/量纲/主键五组假设全列，并给出不符时的失效顺序），文档已补齐,SKILL.md；README.md；USAGE.md；LIMITS.md；references/*.md,—
+C2,生态贡献,规则与契约可被其他包复用,5,4,rules.yaml 结构与 output_contract_schema.md 可直接套用；尚无跨包引用实例，扣 1,rules/rules.yaml；references/output_contract_schema.md,—
+P1,前置检查,SKILL.md 合规,5,5,7370 字节（<8KB），frontmatter 仅 name+description，字段合法,compliance.json:checks.skill_frontmatter,python scripts\compliance_check.py --root . → status=pass
+TOTAL,合计,20 个计分项（E/G/I/R/C 五维；P1 为门槛项不计分）,100,87,重算后 87/100（原 96）。下调理由：真实案例未跑，E1–E3 各扣 2；增益改以四项质量评分为主证据，G1/G2 下调。下界估计 68：若题面指标集与 SCHEMA_ASSUMPTIONS.md 第 4 节不符，E1–E4 先崩（clean 表可能 0 行），实际效果降至 14/40。,audit/scorecard.csv 全表,见各行

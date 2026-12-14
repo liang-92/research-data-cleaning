@@ -1,0 +1,68 @@
+# research-data-cleaning
+
+科研汇总表清洗技能包：把带编码、单位、缺失、重复、跨表故障的表格，变成可复核的清洗结果 + 字段级质量报告 + 可复跑清单。
+
+## 装什么
+
+Python 3.10+，两个依赖：
+
+```
+pip install pandas pyyaml
+```
+
+无其他运行时依赖（不需要 numpy/scipy，异常判据用纯 pandas 实现）。
+
+## 怎么跑
+
+```
+python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --rules rules/rules.yaml
+python scripts/consistency_check.py --output-dir /app/output --rules rules/rules.yaml
+python scripts/contract_guard.py --case /input/case.json --result /app/output/result.json
+python scripts/compliance_check.py --root .
+```
+
+三步全过，`result.json` 的 `status` 才可以当 `ok`。
+
+## 输出什么
+
+| 文件 | 一句话 |
+|-|-|
+| clean.csv | 清洗后数据，含原值、标准值、缺失级别、行级状态 |
+| rejects.csv | 被剔除的行与原因 |
+| qc_report.json | 字段级缺失率、四级缺失计数、异常与重复明细、单位换算、跨表未匹配 |
+| consistency.json | 报告数字与结果表逐项比对的结果 |
+| schema.json | 编码、分隔符、BOM、列头单位的探测记录 |
+| manifest.json | 输入与规则的 sha256、依赖版本、种子、输出清单 |
+| run.jsonl | 每步一行日志（时间戳只在这里） |
+| rules_snapshot.yaml | 本次生效的规则副本 |
+| result.json | 交付结论：状态、行数变化、异常与不确定性 |
+
+## 规则在哪
+
+全部在 `rules/rules.yaml`：主键归一化、指标字典（量程/LOD/0 是否有效/是否允许填补）、单位与换算、缺失词表、异常判据、去重优先级、结构噪声前缀、日期格式、输出格式。
+
+改规则不需要改代码；改代码必须先改规则。
+
+## 自测
+
+```
+python selftest/build_mock_cases.py     # 生成三套夹具（合成数据）+ 金标准
+python selftest/run_selftest.py         # 3 夹具 × 3 次 = 9 次
+python selftest/fault_injection.py      # 7 个异常场景
+python selftest/baseline_compare.py     # 与 naive 基线对比
+```
+
+当前结果：自测 9/9 通过、异常场景 7/7 通过、值正确率 1.0、缺失分级正确率 1.0。
+详见 `selftest/test_report.json`、`selftest/fault_report.json`、`selftest/gain_report.json`。
+
+## 目录
+
+```
+SKILL.md              技能入口（适用/不适用/步骤/输出/降级/自查）
+rules/rules.yaml      字段级规则（唯一事实来源）
+scripts/              管线与四项检查
+selftest/             夹具生成、自测、异常注入、基线对比
+examples/case-minimal 最小可运行示例（输入 + 真实运行输出）
+references/           字段约定、数据字典模板、契约写法、方法依据
+audit/                自评表、缺陷清单、三轮审计、红队记录
+```

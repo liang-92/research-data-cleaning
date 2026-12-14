@@ -1,0 +1,10 @@
+sample_id,analyte,replicate,value_raw,unit_raw,measure_date,method
+S-001,COD,R1,42.5,mg/L,2023-06-15,重铬酸钾法
+S-002,COD,R1,<2,,2023-06-15,重铬酸钾法
+S-003,COD,R1,-999,,2023/6/15,重铬酸钾法
+S-004,COD,R1,0.0355,g/L,45092,重铬酸钾法
+S-001,Cu,R1,0.0123,mg/L,2023年06月15日,ICP-MS
+S-002,Cu,R1,15.4,ug/L,45092,ICP-MS
+S-003,Cu,R1,NA,,2023-06-15,ICP-MS
+S-004,Cu,R1,0.0088,mg/L,2023-06-15,ICP-MS
+注：本表为示例数据，仅用于演示调用方式,,

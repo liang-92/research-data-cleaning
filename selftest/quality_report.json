@@ -1,0 +1,181 @@
+{
+  "report": "quality_rating_task_a",
+  "scale": "四项各 1-5 分",
+  "cases": [
+    {
+      "case": "case-01-normal",
+      "baseline": {
+        "correctness": 2,
+        "completeness": 2,
+        "readability": 2,
+        "verifiability": 3
+      },
+      "skill": {
+        "correctness": 4,
+        "completeness": 5,
+        "readability": 5,
+        "verifiability": 5,
+        "detail": {
+          "positives": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "readable": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "verifiable": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      },
+      "delta": {
+        "correctness": 2,
+        "completeness": 3,
+        "readability": 3,
+        "verifiability": 2
+      }
+    },
+    {
+      "case": "case-02-boundary",
+      "baseline": {
+        "correctness": 2,
+        "completeness": 2,
+        "readability": 2,
+        "verifiability": 3
+      },
+      "skill": {
+        "correctness": 4,
+        "completeness": 5,
+        "readability": 5,
+        "verifiability": 5,
+        "detail": {
+          "positives": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "readable": [
+            true,
+            true,
+            false,
+            true,
+            true
+          ],
+          "verifiable": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      },
+      "delta": {
+        "correctness": 2,
+        "completeness": 3,
+        "readability": 3,
+        "verifiability": 2
+      }
+    },
+    {
+      "case": "case-03-fault",
+      "baseline": {
+        "correctness": 1,
+        "completeness": 1,
+        "readability": 1,
+        "verifiability": 1
+      },
+      "skill": {
+        "correctness": 4,
+        "completeness": 5,
+        "readability": 5,
+        "verifiability": 5,
+        "detail": {
+          "positives": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "readable": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "verifiable": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      },
+      "delta": {
+        "correctness": 3,
+        "completeness": 4,
+        "readability": 4,
+        "verifiability": 4
+      }
+    }
+  ],
+  "average": {
+    "baseline": {
+      "correctness": 1.67,
+      "completeness": 1.67,
+      "readability": 1.67,
+      "verifiability": 2.33
+    },
+    "skill": {
+      "correctness": 4.0,
+      "completeness": 5.0,
+      "readability": 5.0,
+      "verifiability": 5.0
+    },
+    "delta": {
+      "correctness": 2.33,
+      "completeness": 3.33,
+      "readability": 3.33,
+      "verifiability": 2.67
+    },
+    "overall": {
+      "baseline": 1.83,
+      "skill": 4.75,
+      "delta": 2.92
+    }
+  }
+}

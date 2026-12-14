@@ -1,0 +1,63 @@
+{
+  "scenarios": 7,
+  "passed": 7,
+  "pass_rate": 1.0,
+  "results": [
+    {
+      "scenario": "empty_table",
+      "ok": true,
+      "status": "partial",
+      "findings": [
+        "empty_input_table"
+      ],
+      "rc": 0
+    },
+    {
+      "scenario": "all_missing_column",
+      "ok": true,
+      "status": "ok",
+      "tss_levels": {
+        "entry_missing": 48
+      },
+      "remaining_tss_values": 0,
+      "rc": 0
+    },
+    {
+      "scenario": "corrupted_file",
+      "ok": true,
+      "status": "fail",
+      "error_step_logged": true,
+      "rc": 0
+    },
+    {
+      "scenario": "unit_unknown",
+      "ok": true,
+      "status": "partial",
+      "excluded_unit_rows": 468,
+      "ph_marked_as_excluded": 0,
+      "rc": 0
+    },
+    {
+      "scenario": "key_conflict",
+      "ok": true,
+      "status": "ok",
+      "conflict_groups": 19,
+      "duplicate_keys_after": 0,
+      "rc": 0
+    },
+    {
+      "scenario": "no_register",
+      "ok": true,
+      "status": "ok",
+      "rc": 0
+    },
+    {
+      "scenario": "no_contract",
+      "ok": true,
+      "status": "ok",
+      "contract_source": "default_schema",
+      "rc": 0
+    }
+  ],
+  "all_passed": true
+}

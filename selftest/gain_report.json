@@ -1,0 +1,174 @@
+{
+  "scope": "同一批合成夹具（selftest/fixtures）上，naive 基线与 research-data-cleaning 的逐键对比",
+  "golden_note": "夹具为合成数据（provenance=synthetic），金标准由生成器同步落盘，非事后补写",
+  "comparison_protocol": {
+    "value_tolerance": 0.0001,
+    "key_normalization_applied_in_comparison": true,
+    "manual_fix_rows_definition": "与金标准不一致的键数",
+    "rework_rounds_definition": "首次产出到可用的人工迭代轮次"
+  },
+  "cases": [
+    {
+      "case": "case-01-normal",
+      "baseline": {
+        "golden_keys": 528,
+        "matched_keys": 528,
+        "key_match_rate": 1.0,
+        "value_rows": 473,
+        "value_accuracy": 0.684989,
+        "null_respect_rate": 0.0,
+        "imputed_rows": 0,
+        "wrong_rows": 199,
+        "rc": 0,
+        "seconds": 1.128,
+        "rework_rounds": 2,
+        "report_generated": false,
+        "consistency_check": "not_available",
+        "outputs": [
+          "case-01-normal\\baseline\\baseline_clean.csv"
+        ]
+      },
+      "skill": {
+        "golden_keys": 528,
+        "matched_keys": 528,
+        "key_match_rate": 1.0,
+        "value_rows": 473,
+        "value_accuracy": 1.0,
+        "null_respect_rate": 0.98,
+        "imputed_rows": 1,
+        "wrong_rows": 0,
+        "rc": 0,
+        "seconds": 1.669,
+        "rework_rounds": 0,
+        "report_generated": true,
+        "consistency_check": "pass",
+        "contract_check": "pass",
+        "outputs": [
+          "case-01-normal\\skill\\clean.csv",
+          "case-01-normal\\skill\\qc_report.json",
+          "case-01-normal\\skill\\manifest.json",
+          "case-01-normal\\skill\\result.json",
+          "case-01-normal\\skill\\consistency.json"
+        ]
+      },
+      "delta": {
+        "wrong_rows_reduced": 199,
+        "value_accuracy_gain": 0.315011,
+        "key_match_rate_gain": 0.0,
+        "rework_rounds_reduced": 2
+      }
+    },
+    {
+      "case": "case-02-boundary",
+      "baseline": {
+        "golden_keys": 132,
+        "matched_keys": 132,
+        "key_match_rate": 1.0,
+        "value_rows": 117,
+        "value_accuracy": 0.666667,
+        "null_respect_rate": 0.0,
+        "imputed_rows": 0,
+        "wrong_rows": 52,
+        "rc": 0,
+        "seconds": 1.333,
+        "rework_rounds": 2,
+        "report_generated": false,
+        "consistency_check": "not_available",
+        "outputs": [
+          "case-02-boundary\\baseline\\baseline_clean.csv"
+        ]
+      },
+      "skill": {
+        "golden_keys": 132,
+        "matched_keys": 132,
+        "key_match_rate": 1.0,
+        "value_rows": 117,
+        "value_accuracy": 1.0,
+        "null_respect_rate": 1.0,
+        "imputed_rows": 0,
+        "wrong_rows": 0,
+        "rc": 0,
+        "seconds": 1.356,
+        "rework_rounds": 0,
+        "report_generated": true,
+        "consistency_check": "pass",
+        "contract_check": "pass",
+        "outputs": [
+          "case-02-boundary\\skill\\clean.csv",
+          "case-02-boundary\\skill\\qc_report.json",
+          "case-02-boundary\\skill\\manifest.json",
+          "case-02-boundary\\skill\\result.json",
+          "case-02-boundary\\skill\\consistency.json"
+        ]
+      },
+      "delta": {
+        "wrong_rows_reduced": 52,
+        "value_accuracy_gain": 0.333333,
+        "key_match_rate_gain": 0.0,
+        "rework_rounds_reduced": 2
+      }
+    },
+    {
+      "case": "case-03-fault",
+      "baseline": {
+        "golden_keys": 528,
+        "matched_keys": 0,
+        "key_match_rate": 0.0,
+        "value_accuracy": 0.0,
+        "wrong_rows": 528,
+        "rc": 1,
+        "seconds": 1.09,
+        "rework_rounds": 2,
+        "report_generated": false,
+        "consistency_check": "not_available",
+        "outputs": [
+          "case-03-fault\\baseline\\baseline_clean.csv"
+        ]
+      },
+      "skill": {
+        "golden_keys": 528,
+        "matched_keys": 528,
+        "key_match_rate": 1.0,
+        "value_rows": 433,
+        "value_accuracy": 1.0,
+        "null_respect_rate": 0.97619,
+        "imputed_rows": 2,
+        "wrong_rows": 0,
+        "rc": 0,
+        "seconds": 1.466,
+        "rework_rounds": 0,
+        "report_generated": true,
+        "consistency_check": "pass",
+        "contract_check": "pass",
+        "outputs": [
+          "case-03-fault\\skill\\clean.csv",
+          "case-03-fault\\skill\\qc_report.json",
+          "case-03-fault\\skill\\manifest.json",
+          "case-03-fault\\skill\\result.json",
+          "case-03-fault\\skill\\consistency.json"
+        ]
+      },
+      "delta": {
+        "wrong_rows_reduced": 528,
+        "value_accuracy_gain": 1.0,
+        "key_match_rate_gain": 1.0,
+        "rework_rounds_reduced": 2
+      }
+    }
+  ],
+  "aggregate": {
+    "cases": 3,
+    "golden_keys_total": 1188,
+    "manual_fix_rows_baseline": 779,
+    "manual_fix_rows_skill": 0,
+    "manual_fix_rows_reduced": 779,
+    "manual_fix_reduction_rate": 1.0,
+    "rule_allowed_imputations_skill": 3,
+    "value_accuracy_baseline": 0.378514,
+    "value_accuracy_skill": 1.0,
+    "rework_rounds_baseline": 2,
+    "rework_rounds_skill": 0,
+    "report_consistency_baseline": "not_available",
+    "report_consistency_skill": "pass"
+  }
+}

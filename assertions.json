@@ -1,0 +1,90 @@
+{
+  "report": "assertions",
+  "what": "SKILL.md 的绝对断言与实现逐条对账",
+  "total": 7,
+  "failed": [],
+  "status": "pass",
+  "assertions": [
+    {
+      "id": "AS-1",
+      "claim": "登记表缺失时跳过对齐、不产出 batch 列（且不得按列名删有值列）",
+      "ok": true,
+      "detail": {
+        "no_batch_without_register": {
+          "ok": true,
+          "detail": "四列均未产出"
+        },
+        "keep_batch_when_has_value": {
+          "ok": true,
+          "detail": "源表 batch 有值，已保留"
+        }
+      }
+    },
+    {
+      "id": "AS-2",
+      "claim": "value_stat_lower 默认不产出，只有 --emit-stat-lower 才产出",
+      "ok": true,
+      "detail": {
+        "no_stat_lower_by_default": {
+          "ok": true,
+          "detail": "默认不产出"
+        }
+      }
+    },
+    {
+      "id": "AS-3",
+      "claim": "missing_level 只取六态，不得用空串顶替",
+      "ok": true,
+      "detail": {
+        "missing_level_enum": {
+          "ok": true,
+          "detail": "取值 ['below_lod', 'entry_missing'] 均在六态内"
+        }
+      }
+    },
+    {
+      "id": "AS-4",
+      "claim": "对外 status 只用 ok / partial / fail 三值",
+      "ok": true,
+      "detail": {
+        "status_enum": {
+          "ok": true,
+          "detail": "status=ok"
+        }
+      }
+    },
+    {
+      "id": "AS-5",
+      "claim": "UTF-16 文本表可正常清洗，不被 NUL 守卫误杀",
+      "ok": true,
+      "detail": {
+        "utf16_readable": {
+          "ok": true,
+          "detail": "status=ok rows=2"
+        }
+      }
+    },
+    {
+      "id": "AS-6",
+      "claim": "保守模式默认开启",
+      "ok": true,
+      "detail": {
+        "conservative_default_on": {
+          "ok": true,
+          "detail": "enabled=True"
+        }
+      }
+    },
+    {
+      "id": "AS-7",
+      "claim": "requires_review 非空时 status 必须为 partial",
+      "ok": true,
+      "detail": {
+        "review_implies_partial": {
+          "ok": true,
+          "detail": "三点均满足"
+        }
+      }
+    }
+  ]
+}

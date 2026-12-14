@@ -1,0 +1,314 @@
+{
+  "root": ".",
+  "include_generated": false,
+  "included_files": 49,
+  "excluded_generated_files": 0,
+  "excluded_sample": [],
+  "checks": {
+    "file_count": {
+      "value": 49,
+      "limit": 50,
+      "ok": true
+    },
+    "largest_file": {
+      "value": 89738,
+      "limit": 512000,
+      "ok": true
+    },
+    "total_bytes": {
+      "value": 526901,
+      "limit": 2097152,
+      "ok": true
+    },
+    "utf8_text_only": {
+      "ok": true,
+      "binary": [],
+      "unexpected_ext": []
+    },
+    "no_symlink": {
+      "ok": true,
+      "links": []
+    },
+    "no_credentials": {
+      "ok": true,
+      "hits": []
+    },
+    "skill_frontmatter": {
+      "ok": true,
+      "detail": {
+        "exists": true,
+        "bytes": 14179,
+        "within_8kb": false,
+        "note_8kb": "8KB 是内部建议值，不是平台合规线；硬限为 500KB/文件、2MB/总量",
+        "fields": [
+          "description",
+          "name"
+        ],
+        "name": "research-data-cleaning",
+        "description_chars": 93,
+        "warn": "SKILL.md 超过 8KB 建议值（不影响合规）",
+        "valid": true,
+        "problems": []
+      }
+    },
+    "doc_matches_code": {
+      "ok": true,
+      "checked_scripts": 15,
+      "issues": []
+    },
+    "assertions": {
+      "ok": true,
+      "total": 7,
+      "failed_ids": [],
+      "source": "assertions.json ← scripts/assertions_check.py"
+    }
+  },
+  "status": "pass",
+  "files": [
+    {
+      "file": "assertions.json",
+      "bytes": 2189,
+      "utf8": true
+    },
+    {
+      "file": "audit\\audit_rounds.md",
+      "bytes": 4529,
+      "utf8": true
+    },
+    {
+      "file": "audit\\defect_log.md",
+      "bytes": 4453,
+      "utf8": true
+    },
+    {
+      "file": "audit\\redteam.md",
+      "bytes": 5543,
+      "utf8": true
+    },
+    {
+      "file": "audit\\scorecard.csv",
+      "bytes": 5858,
+      "utf8": true
+    },
+    {
+      "file": "baseline\\baseline_naive.py",
+      "bytes": 3988,
+      "utf8": true
+    },
+    {
+      "file": "CHANGELOG.md",
+      "bytes": 6846,
+      "utf8": true
+    },
+    {
+      "file": "compliance.json",
+      "bytes": 6450,
+      "utf8": true
+    },
+    {
+      "file": "examples\\case-minimal\\input\\case.json",
+      "bytes": 835,
+      "utf8": true
+    },
+    {
+      "file": "examples\\case-minimal\\input\\lab_register.csv",
+      "bytes": 253,
+      "utf8": true
+    },
+    {
+      "file": "examples\\case-minimal\\input\\measurements.csv",
+      "bytes": 471,
+      "utf8": true
+    },
+    {
+      "file": "innovation.md",
+      "bytes": 5082,
+      "utf8": true
+    },
+    {
+      "file": "LIMITS.md",
+      "bytes": 6171,
+      "utf8": true
+    },
+    {
+      "file": "README.md",
+      "bytes": 2846,
+      "utf8": true
+    },
+    {
+      "file": "references\\notes.md",
+      "bytes": 14245,
+      "utf8": true
+    },
+    {
+      "file": "rules\\rules.yaml",
+      "bytes": 14397,
+      "utf8": true
+    },
+    {
+      "file": "SCHEMA_ASSUMPTIONS.md",
+      "bytes": 5988,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\assertions_check.py",
+      "bytes": 8625,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\clean_pipeline.py",
+      "bytes": 89738,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\compliance_check.py",
+      "bytes": 10305,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\consistency_check.py",
+      "bytes": 12030,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\contract_guard.py",
+      "bytes": 7412,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\input_probe.py",
+      "bytes": 15557,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\io_probe.py",
+      "bytes": 8458,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\normalize.py",
+      "bytes": 13690,
+      "utf8": true
+    },
+    {
+      "file": "scripts\\schema_map.py",
+      "bytes": 10703,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\baseline_compare.py",
+      "bytes": 11318,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\build_mock_cases.py",
+      "bytes": 27397,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\confidence_report.json",
+      "bytes": 2822,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\confidence_sweep.py",
+      "bytes": 8186,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\evaluate.py",
+      "bytes": 7087,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\fault_injection.py",
+      "bytes": 11130,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\fault_report.json",
+      "bytes": 1236,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\gain_report.json",
+      "bytes": 5222,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\goldless_report.json",
+      "bytes": 646,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\goldless_run.py",
+      "bytes": 4496,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\independent_recompute.py",
+      "bytes": 19065,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\independent_report.json",
+      "bytes": 48669,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\input_shapes.py",
+      "bytes": 23295,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\input_shapes_report.json",
+      "bytes": 11290,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\quality_rating.py",
+      "bytes": 9362,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\quality_report.json",
+      "bytes": 3479,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\run_selftest.py",
+      "bytes": 7054,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\schema_portability.py",
+      "bytes": 10522,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\schema_report.json",
+      "bytes": 2965,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\test_report.json",
+      "bytes": 19359,
+      "utf8": true
+    },
+    {
+      "file": "SKILL.md",
+      "bytes": 14179,
+      "utf8": true
+    },
+    {
+      "file": "SUBMISSION.md",
+      "bytes": 7517,
+      "utf8": true
+    },
+    {
+      "file": "USAGE.md",
+      "bytes": 3943,
+      "utf8": true
+    }
+  ]
+}

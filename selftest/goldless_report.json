@@ -1,0 +1,27 @@
+{
+  "checks": [
+    {
+      "id": "G1",
+      "name": "主链路代码不引用任何 gold/truth 文件",
+      "pass": true,
+      "evidence": []
+    },
+    {
+      "id": "G2",
+      "name": "无金标准目录下实跑，result.json 与 clean.csv 照常产出",
+      "pass": true,
+      "evidence": {
+        "case": "case-01-normal",
+        "gold_files_in_copy": [],
+        "returncode": 0,
+        "status": "ok",
+        "rows": 528,
+        "result_exists": true,
+        "columns": 19,
+        "log_tail": "{\"status\": \"ok\", \"case_id\": \"case-01-normal\"}"
+      }
+    }
+  ],
+  "passed": 2,
+  "total": 2
+}

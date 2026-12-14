@@ -1,0 +1,293 @@
+"""异常分支注入测试：空表、全列缺失、文件损坏、单位不明、主键冲突、缺登记表、无契约。
+
+每个场景都必须：进程不崩溃（无未捕获 traceback）、产出合法 result.json、
+给出明确 status 与可追溯日志。任一条不满足即判定该场景失败。
+
+用法：
+    python fault_injection.py [--workdir <目录>] [--report <json>]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+PKG = HERE.parent
+SCRIPTS = PKG / "scripts"
+BASE = HERE / "fixtures" / "case-01-normal" / "input"
+if not BASE.exists():
+    BASE = HERE.parent.parent / "_evidence" / "fixtures_A" / "case-01-normal" / "input"
+
+
+def prepare(workdir: Path, name: str) -> Path:
+    dest = workdir / name / "input"
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    for item in BASE.iterdir():
+        shutil.copy(item, dest / item.name)
+    return dest
+
+
+def run_pipeline(input_dir: Path, output_dir: Path) -> dict:
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS / "clean_pipeline.py"),
+            "--input-dir",
+            str(input_dir),
+            "--output-dir",
+            str(output_dir),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return {
+        "rc": proc.returncode,
+        "stderr_tail": (proc.stderr or "").strip()[-400:],
+        "stdout_tail": (proc.stdout or "").strip()[-400:],
+    }
+
+
+def read_outputs(output_dir: Path) -> tuple[dict | None, dict | None]:
+    result_path = output_dir / "result.json"
+    qc_path = output_dir / "qc_report.json"
+    result = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else None
+    qc = json.loads(qc_path.read_text(encoding="utf-8")) if qc_path.exists() else None
+    return result, qc
+
+
+def scenario_empty(workdir: Path) -> dict:
+    inp = prepare(workdir, "empty-table")
+    df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
+    df.head(0).to_csv(inp / "measurements.csv", index=False, encoding="utf-8")
+    out = workdir / "empty-table" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    codes = [f["code"] for f in (result or {}).get("findings", [])]
+    ok = (
+        proc["rc"] in (0, 1)
+        and result is not None
+        and result["status"] == "partial"
+        and "empty_input_table" in codes
+        and (qc or {}).get("empty_input") is True
+    )
+    return {"scenario": "empty_table", "ok": ok, "status": (result or {}).get("status"), "findings": codes, "rc": proc["rc"]}
+
+
+def scenario_all_missing(workdir: Path) -> dict:
+    inp = prepare(workdir, "all-missing-column")
+    df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
+    # 覆盖 TSS 的全部写法（TSS / SS / 悬浮物），否则会漏掉变体行
+    tss_mask = df["analyte"].str.strip().str.upper().isin(["TSS", "SS", "悬浮物", "悬浮物（SS）"])
+    df.loc[tss_mask, "value_raw"] = "NA"
+    df.loc[tss_mask, "unit_raw"] = ""
+    df.to_csv(inp / "measurements.csv", index=False, encoding="utf-8")
+    out = workdir / "all-missing-column" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    tss_levels = ((qc or {}).get("missing_by_level", {}) or {}).get("TSS", {})
+    clean_csv = out / "clean.csv"
+    remaining_values = 0
+    if clean_csv.exists():
+        clean = pd.read_csv(clean_csv, dtype=str, keep_default_na=False)
+        remaining_values = int((clean[(clean["analyte_norm"] == "TSS") & (clean["value"] != "")]).shape[0])
+    ok = (
+        proc["rc"] == 0
+        and (result or {}).get("status") == "ok"
+        and tss_levels.get("entry_missing", 0) > 0
+        and remaining_values == 0
+    )
+    return {
+        "scenario": "all_missing_column",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "tss_levels": tss_levels,
+        "remaining_tss_values": remaining_values,
+        "rc": proc["rc"],
+    }
+
+
+def scenario_corrupted(workdir: Path) -> dict:
+    inp = prepare(workdir, "corrupted-file")
+    (inp / "measurements.csv").write_bytes(bytes(range(256)) * 20)
+    out = workdir / "corrupted-file" / "out"
+    proc = run_pipeline(inp, out)
+    result, _ = read_outputs(out)
+    log = out / "run.jsonl"
+    has_error_step = log.exists() and "pipeline_error" in log.read_text(encoding="utf-8", errors="replace")
+    ok = (
+        result is not None
+        and result["status"] in {"fail", "partial"}
+        and (has_error_step or result["status"] == "partial")
+        and "Traceback (most recent call last)" not in proc["stderr_tail"]
+    )
+    return {
+        "scenario": "corrupted_file",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "error_step_logged": has_error_step,
+        "rc": proc["rc"],
+    }
+
+
+def scenario_unit_unknown(workdir: Path) -> dict:
+    inp = prepare(workdir, "unit-unknown")
+    df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
+    # pH 是无量纲量，本就该留空单位；只对需要单位的指标写干重单位
+    ph_mask = df["analyte"].str.strip().str.upper().isin(["PH", "酸碱度"])
+    df.loc[~ph_mask, "unit_raw"] = "mg/kg dw"
+    df.to_csv(inp / "measurements.csv", index=False, encoding="utf-8")
+    out = workdir / "unit-unknown" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    clean = pd.read_csv(out / "clean.csv", dtype=str, keep_default_na=False)
+    unknown = clean[clean["qc_flags"].str.contains("unit_unresolved|unit_incompatible", regex=True)]
+    ph_rows = int(unknown[unknown["analyte_norm"] == "PH"].shape[0])
+    triggers = ((result or {}).get("conservative_mode") or {}).get("triggered_by") or []
+    ok = (
+        proc["rc"] == 0
+        # 单位全废会命中单维下限、进保守模式，所以这里必须精确锁到 partial 且原因就是单位那一维。
+        # 只写 in {"ok","partial"} 等于只测"不崩"，防不住语义漂移。
+        and (result or {}).get("status") == "partial"
+        and any("unit_parseable_rate" in t for t in triggers)
+        and int((qc or {}).get("anomalies", {}).get("excluded_unit_rows", 0)) > 0
+        and ph_rows == 0
+    )
+    return {
+        "scenario": "unit_unknown",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "excluded_unit_rows": (qc or {}).get("anomalies", {}).get("excluded_unit_rows"),
+        "ph_marked_as_excluded": ph_rows,
+        "rc": proc["rc"],
+    }
+
+
+def scenario_key_conflict(workdir: Path) -> dict:
+    inp = prepare(workdir, "key-conflict")
+    df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
+    extra = df.head(30).copy()
+    extra["sample_id"] = [f"S_{i % 7 + 1}" for i in range(len(extra))]
+    extra["value_raw"] = "1.23"
+    extra["measure_date"] = "2023/12/30"
+    pd.concat([df, extra], ignore_index=True).to_csv(inp / "measurements.csv", index=False, encoding="utf-8")
+    out = workdir / "key-conflict" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    conflicts = (qc or {}).get("key_normalization_conflicts", {}) or {}
+    clean = pd.read_csv(out / "clean.csv", dtype=str, keep_default_na=False)
+    dup = int(clean.duplicated(subset=["sample_id_norm", "analyte_norm", "replicate_norm"]).sum())
+    ok = proc["rc"] == 0 and (result or {}).get("status") == "ok" and dup == 0 and len(conflicts) > 0
+    return {
+        "scenario": "key_conflict",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "conflict_groups": len(conflicts),
+        "duplicate_keys_after": dup,
+        "rc": proc["rc"],
+    }
+
+
+def scenario_no_register(workdir: Path) -> dict:
+    inp = prepare(workdir, "no-register")
+    (inp / "lab_register.csv").unlink()
+    out = workdir / "no-register" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    ok = proc["rc"] == 0 and (result or {}).get("status") == "ok" and "batch" not in pd.read_csv(
+        out / "clean.csv", dtype=str, keep_default_na=False
+    ).columns
+    return {"scenario": "no_register", "ok": ok, "status": (result or {}).get("status"), "rc": proc["rc"]}
+
+
+def scenario_no_contract(workdir: Path) -> dict:
+    inp = prepare(workdir, "no-contract")
+    (inp / "case.json").unlink()
+    out = workdir / "no-contract" / "out"
+    proc = run_pipeline(inp, out)
+    guard = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS / "contract_guard.py"),
+            "--case",
+            str(inp / "case.json"),
+            "--result",
+            str(out / "result.json"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    report_path = out / "contract_report.json"
+    report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
+    ok = (
+        proc["rc"] == 0
+        and guard.returncode == 0
+        and report.get("contract_source") == "default_schema"
+        and report.get("status") == "pass"
+    )
+    return {
+        "scenario": "no_contract",
+        "ok": ok,
+        "status": (read_outputs(out)[0] or {}).get("status"),
+        "contract_source": report.get("contract_source"),
+        "rc": proc["rc"],
+    }
+
+
+SCENARIOS = [
+    ("empty_table", scenario_empty),
+    ("all_missing_column", scenario_all_missing),
+    ("corrupted_file", scenario_corrupted),
+    ("unit_unknown", scenario_unit_unknown),
+    ("key_conflict", scenario_key_conflict),
+    ("no_register", scenario_no_register),
+    ("no_contract", scenario_no_contract),
+]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="异常分支注入测试")
+    parser.add_argument("--workdir", default=str(HERE / "fault_runs"))
+    parser.add_argument("--report", default=str(HERE / "fault_report.json"))
+    args = parser.parse_args()
+
+    workdir = Path(args.workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+
+    results = []
+    for name, fn in SCENARIOS:
+        try:
+            results.append(fn(workdir))
+        except Exception as exc:  # noqa: BLE001 - 场景本身失败要记录，不能中断整轮
+            results.append({"scenario": name, "ok": False, "error": f"{type(exc).__name__}: {exc}"})
+
+    passed = sum(1 for r in results if r["ok"])
+    report = {
+        "scenarios": len(results),
+        "passed": passed,
+        "pass_rate": round(passed / len(results), 4) if results else 0.0,
+        "results": results,
+        "all_passed": passed == len(results),
+    }
+    Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"passed": passed, "total": len(results), "pass_rate": report["pass_rate"]}, ensure_ascii=False))
+    for item in results:
+        print(json.dumps(item, ensure_ascii=False))
+    return 0 if report["all_passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

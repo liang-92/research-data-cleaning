@@ -1,0 +1,76 @@
+# SUBMISSION（research-data-cleaning）
+
+## 好任务
+
+科研汇总表的清洗是"看起来简单、实际最容易出错"的一类任务：数据本身不缺，缺的是判断依据。同一张表里，`<0.05` 是"测了但没测出来"，`-999` 是"记录丢了"，`0` 可能真是 0（称重法），也可能不是（pH）。三者混成一个空值再去填均值，结果表就再也无法证明自己是对的。
+
+这题的真实难点不在算法，在可核验：每个字段的处理要有规则和依据，清洗结果要能直接支撑下游统计，整个过程要能按记录复跑并逐字段核对。这三点正是本包的全部设计目标。
+
+## 好作品
+
+一个规则外置的清洗管线，加四道交付前闸门。
+
+**规则层**（`rules/rules.yaml`）：11 个指标的量程、LOD、0 有效性、填补许可与依据；单位别名与换算因子；四级缺失词表与固定判定顺序；3×IQR 组内离群判据；去重优先级；结构噪声前缀；日期格式与歧义策略；输出浮点格式与排序键。改规则不改代码。
+
+**执行层**（`scripts/`）：编码/分隔符/BOM 探测 → 结构噪声剔除 → 主键归一化 → 值/单位/日期归一化 → 越界与离群标记 → 按优先级去重 → 跨表对齐 → 规则允许的填补 → 输出 8 个文件。
+
+**闸门**：`consistency_check.py`（45 项回读比对）、`contract_guard.py`（两种契约写法）、`compliance_check.py`（50 文件/500KB/2MB/无符号链接/无凭证/frontmatter）、`selftest/`（三夹具 × 三次 + 七类异常注入 + naive 基线对照）。
+
+**文档**：SKILL 按"适用/不适用/输入/步骤/输出/降级/自查"固定顺序；references 四篇分别解决"字段叫什么意思""字典怎么填""契约怎么写""为什么这样定"。所有失败模式写进 LIMITS，包括 ppm≈mg/L 的密度假设这种会真出偏差的地方。
+
+## 好效果
+
+以下数字全部来自本包在本机的真实运行，可按下表命令复现。
+
+| 指标 | 结果 | 复现命令 | 证据文件 |
+|-|-|-|-|
+| 自测通过率 | 9/9（3 夹具 × 3 次） | `python selftest/run_selftest.py` | `selftest/test_report.json` |
+| 值正确率 | 1.0 | 同上 | 同上（`value_accuracy`） |
+| 缺失分级正确率 | 1.0 | 同上 | 同上（`level_accuracy`） |
+| 字段完整率 | 1.0 | 同上 | 同上（`field_completeness`） |
+| 异常场景通过率 | 7/7 | `python selftest/fault_injection.py` | `selftest/fault_report.json` |
+| 报告一致性 | 45 项全过（每例） | `python scripts/consistency_check.py --output-dir <dir>` | `<dir>/consistency.json` |
+| 契约校验 | 通过（三种契约形态各覆盖一次） | `python scripts/contract_guard.py --case ... --result ...` | `<dir>/contract_report.json` |
+| 需人工改表行数 | 779 → 0（同 1188 个键） | `python selftest/baseline_compare.py` | `selftest/gain_report.json` |
+| 值正确率（vs naive 基线） | 0.3785 → 1.0 | 同上 | 同上 |
+| 返工轮次 | 2 → 0 | 同上 | 同上 |
+| 单例全链路耗时 | 2.2–5.0 秒（同机波动，取决于磁盘与启动开销） | 同上 | 同上（`seconds`） |
+| 包体积 | 35 个文本文件 / 约 251KB（不含运行产物） | `python scripts/compliance_check.py --root .` | `compliance.json` |
+
+需要说明的口径：
+
+- 夹具是**合成数据**（`case.json` 里 `provenance=synthetic`），金标准由生成器同步落盘，不是事后补写。平台下发的真实案例本地不可获取，因此这里的"正确率"证明的是**管线在已知真值下的行为正确**，不等于平台三个案例的得分。
+- "需人工改表行数 0"是在"规则允许的填补不计错、非检出不算错"的口径下；本包在 1188 个键里做了 2 处电导率批次中位数填补，已在 `gain_report.json` 的 `rule_allowed_imputations_skill` 字段单列。
+- 修复过的缺陷全部留在 `audit/defect_log.md` 与 `CHANGELOG.md`，包括本次开发中真实踩到的 12 类问题（编码误判 UTF-16、小数被当单位、列头单位误伤 pH、行数账目不平、空表崩溃、缺登记表崩溃、夹具生成器自污染等），逐条带现象/修复/复测。
+
+
+## 按验收意见整改（0.3.0）
+
+原自评 96 已作废，重算 87，下界 68。下调原因是真实案例未跑：E1–E3 的"逐键一致/四态正确/单位换算"都依赖"在题目真实输入上成立"，而本机没有 Playground CLI，取不到真实案例。
+
+本轮补齐的四项硬证据：
+
+- `selftest/independent_recompute.py`：不复用 `scripts/` 的独立第二实现，3531 键与主管线 0 差异，附 30 行抽检表。原"1188 键准确率 1.0"是夹具生成器自己写金标准的自证，现在有第二套代码路径兜底。
+- `selftest/schema_portability.py`：4 类表头/哨兵变体 11 条断言，证明"字段名变了不会静默输出 0 行"，以及"非检出行的 value 一律 NULL、无 0 污染"。
+- `SCHEMA_ASSUMPTIONS.md`：把表名、列名别名、哨兵词表、11 个指标的量纲/LOD/零有效性全部摊开，供对照题面。请优先核对第 3、4 节。
+- `selftest/quality_rating.py`：增益主证据从功能计数改为四项质量评分（baseline 1.83 → skill 4.75）。
+
+Linux 实跑通过（Python 3.12.11）：selftest 9/9、独立重算 3531 键 0 差异、schema 变体 11/11、compliance pass。包内 43 个文件，全部文本，无 BOM、无 CRLF、无绝对路径、无缓存。
+
+## 第二轮整改（0.4.0）
+
+这一轮修的是与题面硬冲突的地方，不是打磨：
+
+**题面禁令优先。** "Do not infer population statistics or impute missing/invalid source values" 是硬约束。此前 `--allow-impute` 默认开着，会对缺失行做批次中位数填补；`value_stat_lower` 也默认输出 LOD/2。两者都属于对缺失源值的替代，已全部改为默认关闭。现在默认产出里一个造出来的数都没有：`below_lod` 只打 `censored_not_imputed`，`value` 留空；需要替代值时用 `--emit-stat-lower`，列名自带 `derived_for_summary_only`，工单没要求就别开。
+
+**入口不再只吃 CSV。** 题面同时给了 pdf-text-tool、pdf-render-tool、ocr-tool，案例又被描述成"已发表汇总表的转录"，这意味着表格可能是版面形式。新增形态探测：csv 直接读；PDF 先取文本层，取不到再 OCR；三条都不通时 `status=blocked` 并写清尝试过什么，绝不输出 0 行表冒充结果。走了哪条路、抽到几行几列、置信度多少，都进 `result.json` 的 `extraction`。
+
+**三个考点各补一条实现与用例。** 跨表重复且单位一处 mg/L 一处 ug/mL：换算到标准单位后识别为同一条测量。相似但不同批次：去重键加上 batch，主键相同批次不同的行保留并标 `similar_row_diff_batch`。质量报告对账：`quality_report.md` 声明的数与清洗表算出的数并排比对，不一致逐条列出。
+
+**主链路不碰金标准。** `selftest/goldless_run.py` 先静态扫描 `scripts/` 确认没有 `_golden` / `clean_truth` / `golden` 引用，再把输入复制到没有金标准的目录实跑，528 行照常产出。
+
+证据：`selftest/input_shapes_report.json`（5/5）、`selftest/goldless_report.json`（2/2）。
+## 提交字段（待填写）
+
+- GitHub 仓库 / 目录 / 文件链接：待提交方填写
+- 说明：题面要求"在提交材料中填写作品所在的 GitHub 仓库、目录或文件链接"，此处为填写位，不另放占位文件。

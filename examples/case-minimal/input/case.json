@@ -1,0 +1,26 @@
+{
+  "contract_version": "1.0",
+  "task": "research-data-cleaning",
+  "case_id": "case-minimal",
+  "provenance": "synthetic",
+  "note": "最小调用示例，数据为手工构造的 8 行演示数据",
+  "output_contract": {
+    "fields": [
+      {"name": "case_id", "type": "string", "required": true},
+      {"name": "status", "type": "string", "required": true, "enum": ["ok", "partial", "failed"]},
+      {"name": "outputs", "type": "object", "required": true},
+      {
+        "name": "rows",
+        "type": "object",
+        "required": true,
+        "properties": {
+          "input_rows": "integer",
+          "output_rows": "integer",
+          "dropped_rows": "integer"
+        }
+      },
+      {"name": "columns", "type": "array", "required": true},
+      {"name": "findings", "type": "array", "required": true}
+    ]
+  }
+}

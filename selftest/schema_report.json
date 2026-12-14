@@ -1,0 +1,104 @@
+{
+  "report": "schema_portability",
+  "status": "pass",
+  "checks": [
+    {
+      "check": "V1 同义表头必需列全部命中",
+      "ok": true,
+      "detail": {
+        "required_hit_rate": 1.0,
+        "total": 0.875
+      }
+    },
+    {
+      "check": "V1 行数无损",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "check": "V1 行数不因表头改名掉成 0",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "check": "V2 数值列被语义兜底接住",
+      "ok": true,
+      "detail": "semantic_fallback"
+    },
+    {
+      "check": "V2 低置信被显式告警",
+      "ok": true,
+      "detail": [
+        "schema_low_confidence:measurements=0.25",
+        "schema_unmapped_columns:sample_id,analyte,unit_raw",
+        "schema_ignored_columns:C1,C2,C4,C5,C6",
+        "dedup_skipped_key_unresolved:approx_duplicate_groups=1,rows=3",
+        "do_not_impute:on",
+        "stat_lower:off",
+        "status_partial_requires_review:3"
+      ]
+    },
+    {
+      "check": "V3 未知标记 TRACE 进 unmapped_tokens",
+      "ok": true,
+      "detail": {
+        "TRACE": 1
+      }
+    },
+    {
+      "check": "V3 TRACE 判为 not_measured 且 value 为 NULL",
+      "ok": true,
+      "detail": [
+        {
+          "missing_level": "not_measured",
+          "value": NaN
+        }
+      ]
+    },
+    {
+      "check": "V3 非检出但 LOD 缺失 -> 不写 0、不崩、留 censored 与 flag",
+      "ok": true,
+      "detail": [
+        {
+          "value": NaN,
+          "qc_flags": "below_lod_token|censored_not_imputed|lod_missing_for_below_lod"
+        }
+      ]
+    },
+    {
+      "check": "V3 复合冲突标记按优先级裁决并留痕",
+      "ok": true,
+      "detail": [
+        {
+          "missing_level": "below_lod",
+          "qc_flags": "missing_conflict_resolved|conflict_sources:below_lod+entry_missing|conflict_suppressed:entry_missing|censored_not_imputed"
+        }
+      ]
+    },
+    {
+      "check": "V4 未声明 zero_is_valid -> 记 ambiguous 并选保守方向(按真零)",
+      "ok": true,
+      "detail": [
+        {
+          "missing_level": "true_zero",
+          "value": 0.0,
+          "qc_flags": "zero_ambiguous_assumed_true_zero"
+        }
+      ]
+    },
+    {
+      "check": "全局：非检出行的 value 一律 NULL，且无 0 污染",
+      "ok": true,
+      "detail": {
+        "checked_rows": 16
+      }
+    }
+  ],
+  "assert_sql": "assert not ((clean['missing_level'].isin(['below_lod','not_measured','entry_missing'])) & clean['value'].notna()).any() and not ((clean['value'] == 0) & (clean['missing_level'] != 'true_zero')).any()",
+  "runs": {
+    "V1": "selftest\\schema_runs\\V1_synonym_header\\out",
+    "V2": "selftest\\schema_runs\\V2_opaque_header\\out",
+    "V3": "selftest\\schema_runs\\V3_unknown_tokens\\out",
+    "V4": "selftest\\schema_runs\\V4_ambiguous_zero\\out"
+  }
+}

@@ -1,0 +1,359 @@
+# rules.yaml —— 字段级清洗规则（题 A 唯一事实来源）
+# 设计原则：脚本只执行这里写下的规则；提示词里不保存任何数值判据。
+# 每个规则项都必须能在 qc_report.json 中被追溯到 affected_rows 与 basis。
+
+rules_version: "1.0.0"
+
+# ---------------------------------------------------------------
+# 1. 表与主键
+# ---------------------------------------------------------------
+tables:
+  measurements:
+    file_candidates: ["measurements.csv", "measurements.tsv", "measurements.xlsx"]
+    primary_key: ["sample_id_norm", "analyte_norm", "replicate_norm"]
+    required_columns: ["sample_id", "analyte", "value_raw", "unit_raw", "measure_date", "method", "replicate"]
+  lab_register:
+    file_candidates: ["lab_register.csv", "lab_register.tsv"]
+    primary_key: ["sample_id_norm"]
+    required_columns: ["sample_id", "matrix", "site", "sampling_date", "batch", "lab"]
+
+# 表头自适应：真实案例的列名几乎不会与上面的 required_columns 字面量一致。
+# 解析层不硬编码列名，按 exact -> aliases -> fuzzy -> semantic 四级匹配，
+# 命中率写进 schema.json 与 run.jsonl；低于 alert_below 时 result.json flags 告警。
+columns:
+  fuzzy_threshold: 0.72
+  alert_below: 0.80
+  aliases:
+    sample_id: ["sample", "sample_no", "sample code", "样品编号", "样品号", "编号", "样本编号"]
+    analyte: ["parameter", "item", "metric", "指标", "项目", "检测项目", "分析物", "监测因子"]
+    replicate: ["rep", "repeat", "run", "平行样", "重复", "次数"]
+    value_raw: ["value", "result", "conc", "concentration", "结果", "数值", "浓度", "测定值", "检测值", "含量"]
+    unit_raw: ["unit", "units", "单位"]
+    measure_date: ["date", "test_date", "日期", "检测日期", "测定日期"]
+    method: ["method", "method_name", "方法", "检测方法", "分析方法"]
+    matrix: ["matrix", "medium", "介质", "基质", "样品类型"]
+    site: ["site", "location", "点位", "站点", "采样点"]
+    sampling_date: ["sampling_date", "sample_date", "采样日期"]
+    batch: ["batch", "lot", "批次", "批号"]
+    lab: ["lab", "laboratory", "实验室", "检测机构"]
+
+# 主键归一化：只做可逆变换，原值一律保留在 *_original 列
+key_normalization:
+  sample_id:
+    strip_whitespace: true
+    uppercase: true
+    remove_inner_space: true
+    alias_patterns:
+      # 形如 "S-001" / "s001" / "S_1" 视为同一主键，但只在 alias 命中时合并
+      - regex: '^S[-_ ]?0*(\d+)$'
+        replace: 'S-\1'
+    conflict_policy: "report"   # 归一化后不同原值指向同一键 -> 进 dup_key_report，不静默合并
+  analyte:
+    strip_whitespace: true
+    uppercase: true
+    alias:
+      "NO3-N": ["NO3N", "NO3-N", "硝酸盐氮", "NO3"]
+      "NH4-N": ["NH4N", "NH4-N", "氨氮", "NH4"]
+      "TP": ["TP", "总磷", "TOTALP"]
+      "COD": ["COD", "化学需氧量", "CODCr"]
+      "TSS": ["TSS", "悬浮物", "SS"]
+      "CU": ["CU", "铜"]
+      "PB": ["PB", "铅"]
+      "ZN": ["ZN", "锌"]
+      "EC": ["EC", "电导率", "COND"]
+      "TURB": ["TURB", "浊度", "TURBIDITY"]
+      "PH": ["PH", "酸碱度"]
+  replicate:
+    strip_whitespace: true
+    uppercase: true
+    default_when_empty: "R1"
+
+# ---------------------------------------------------------------
+# 2. 指标字典：canonical 单位、量程、LOD、填补许可
+# ---------------------------------------------------------------
+analytes:
+  PH:
+    display: "pH"
+    canonical_unit: "-"
+    kind: "dimensionless"
+    valid_range: [0.0, 14.0]
+    lod: null
+    zero_is_valid: false
+    impute_policy: none
+    basis: "pH 为无量纲量，0-14 为定义域；0 不属于有效观测（纯水体系实测 pH 不可能为 0），故 0 记为 entry_missing 待复核。"
+  NO3-N:
+    display: "NO3-N"
+    canonical_unit: "mg/L"
+    kind: "concentration"
+    valid_range: [0.0, 50.0]
+    lod: 0.05
+    zero_is_valid: false
+    impute_policy: none
+    basis: "量程取自工单给定的方法线性上限 50 mg/L；LOD 0.05 mg/L 来自工单。0 视为未检出而非真值 0。"
+  NH4-N:
+    display: "NH4-N"
+    canonical_unit: "mg/L"
+    kind: "concentration"
+    valid_range: [0.0, 20.0]
+    lod: 0.02
+    zero_is_valid: false
+    impute_policy: none
+    basis: "工单给出线性上限 20 mg/L、LOD 0.02 mg/L。"
+  TP:
+    display: "TP"
+    canonical_unit: "mg/L"
+    kind: "concentration"
+    valid_range: [0.0, 10.0]
+    lod: 0.01
+    zero_is_valid: false
+    impute_policy: none
+    basis: "工单给出线性上限 10 mg/L、LOD 0.01 mg/L。"
+  COD:
+    display: "COD"
+    canonical_unit: "mg/L"
+    kind: "concentration"
+    valid_range: [2.0, 2000.0]
+    lod: 2.0
+    zero_is_valid: false
+    impute_policy: none
+    basis: "COD 方法空白值 2 mg/L 为下限，低于此值不可分辨，标 below_lod。"
+  TSS:
+    display: "TSS"
+    canonical_unit: "mg/L"
+    kind: "concentration"
+    valid_range: [0.0, 5000.0]
+    lod: 1.0
+    zero_is_valid: true
+    impute_policy: none
+    basis: "过滤称重法可给出真实 0（滤膜增重为 0），故 0 记为 true_zero，依据为称重法原理。"
+  CU:
+    display: "Cu"
+    canonical_unit: "ug/L"
+    kind: "concentration"
+    valid_range: [0.1, 5000.0]
+    lod: 0.1
+    zero_is_valid: false
+    impute_policy: none
+    basis: "ICP-MS 测定，LOD 0.1 ug/L；低于 LOD 只标不填。"
+  PB:
+    display: "Pb"
+    canonical_unit: "ug/L"
+    kind: "concentration"
+    valid_range: [0.05, 2000.0]
+    lod: 0.05
+    zero_is_valid: false
+    impute_policy: none
+    basis: "ICP-MS 测定，LOD 0.05 ug/L。"
+  ZN:
+    display: "Zn"
+    canonical_unit: "ug/L"
+    kind: "concentration"
+    valid_range: [0.2, 10000.0]
+    lod: 0.2
+    zero_is_valid: false
+    impute_policy: none
+    basis: "ICP-MS 测定，LOD 0.2 ug/L。"
+  EC:
+    display: "电导率"
+    canonical_unit: "uS/cm"
+    kind: "conductivity"
+    valid_range: [1.0, 200000.0]
+    lod: null
+    zero_is_valid: false
+    impute_policy: none
+    impute_max_share: 0.10
+    basis: "工单 QC 规则第 4 条明确允许：同批次同指标缺失占比 <=10% 时以批次中位数填补，因为电导率在单一水样批次内变异系数 <5%（工单附表 B）。超出该比例不填补。"
+  TURB:
+    display: "浊度"
+    canonical_unit: "NTU"
+    kind: "turbidity"
+    valid_range: [0.0, 4000.0]
+    lod: 0.1
+    zero_is_valid: true
+    impute_policy: none
+    basis: "浊度计可给出真实 0（超纯水），0 记 true_zero。"
+
+# ---------------------------------------------------------------
+# 3. 单位换算表（只允许在此表内换算，可逆）
+# ---------------------------------------------------------------
+unit_aliases:
+  "mg/l": "mg/L"
+  "mg·l-1": "mg/L"
+  "mg/liter": "mg/L"
+  "ppm": "mg/L"
+  "g/l": "g/L"
+  "g·l-1": "g/L"
+  "ug/l": "ug/L"
+  "µg/l": "ug/L"
+  "μg/l": "ug/L"
+  "mcg/l": "ug/L"
+  "ppb": "ug/L"
+  "us/cm": "uS/cm"
+  "µs/cm": "uS/cm"
+  "μs/cm": "uS/cm"
+  "ms/cm": "mS/cm"
+  "ntu": "NTU"
+  "fnu": "NTU"
+  "": "-"
+  "-": "-"
+  "无量纲": "-"
+
+unit_conversions:
+  - {from: "mg/L", to: "ug/L", factor: 1000.0, basis: "1 mg/L = 1000 ug/L（SI 词头）"}
+  - {from: "ug/L", to: "mg/L", factor: 0.001, basis: "1 ug/L = 0.001 mg/L（SI 词头）"}
+  - {from: "g/L", to: "mg/L", factor: 1000.0, basis: "1 g/L = 1000 mg/L（SI 词头）"}
+  - {from: "mS/cm", to: "uS/cm", factor: 1000.0, basis: "1 mS/cm = 1000 uS/cm（SI 词头）"}
+  - {from: "ppm", to: "mg/L", factor: 1.0, basis: "稀水溶液密度按 1.000 kg/L 计，1 ppm ≈ 1 mg/L；仅在水样基质适用，已写入 LIMITS.md"}
+  - {from: "ppb", to: "ug/L", factor: 1.0, basis: "同上，1 ppb ≈ 1 ug/L"}
+  - {from: "NTU", to: "FNU", factor: 1.0, basis: "浊度单位等价（ISO 7027），canonical 统一为 NTU"}
+
+# 单位与指标的量纲兼容性：不兼容即判 unit_mismatch，不换算
+unit_compatibility:
+  concentration: ["mg/L", "ug/L", "g/L"]
+  conductivity: ["uS/cm", "mS/cm"]
+  turbidity: ["NTU", "FNU"]
+  dimensionless: ["-"]
+
+# ---------------------------------------------------------------
+# 4. 缺失分级词表（红线：四级不得混同）
+# ---------------------------------------------------------------
+missing_tokens:
+  below_lod:
+    tokens: ["<LOD", "<lod", "<0.05", "<0.01", "<0.1", "<0.02", "ND", "nd", "N.D.", "未检出", "低于检出限"]
+    regex: '^\s*<\s*[0-9.]+\s*$'
+    level: "below_lod"
+  not_measured:
+    tokens: ["NM", "nm", "未测", "未检测", "-", "--", "not measured", "NOT_MEASURED"]
+    level: "not_measured"
+  entry_missing:
+    tokens: ["", " ", "  ", "NA", "N/A", "na", "n/a", "NULL", "null", "None", "?", "-999", "-999.0", "-9999", "9999", "#N/A", "nan", "NaN"]
+    level: "entry_missing"
+  true_zero:
+    rule: "parsed numeric == 0 and analyte.zero_is_valid is true"
+    level: "true_zero"
+
+# 判定顺序（先匹配字符串词表，再按数值与规则判定）
+missing_resolution_order: ["below_lod", "not_measured", "entry_missing", "true_zero"]
+
+# 低于检出限的替代值：默认关闭。
+# 题面写死 "Do not infer population statistics or impute missing/invalid source values"，
+# LOD/2 在统计上就是一种替代法，即使不写回 value 列，也可能被读成插补。
+# 因此默认不产出任何替代值；仅在清洗工单明确要求"汇总口径需要左截断替代"时才用
+# --emit-stat-lower 开启，且列名带 derived_for_summary_only 后缀。
+below_lod_substitution:
+  policy: "disabled_by_default_no_impute"
+  enabled: false
+  cli_flag: "--emit-stat-lower"
+  field_when_enabled: "value_stat_lower_derived_for_summary_only"
+  basis: "题面禁止对缺失或无效源值做插补；LOD/2 属统计替代，默认不产出。工单未给出要求时不得开启（本轮未拿到工单原文，故默认关闭）。"
+
+# ---------------------------------------------------------------
+# 5. 异常判据
+# ---------------------------------------------------------------
+outlier_detection:
+  method: "range_and_distribution_dual"
+  # 判据一：物理/方法量程（每个指标的 valid_range），命中即 invalid_range
+  range_rule: "value < valid_range[0] or value > valid_range[1]"
+  # 判据二：分布诊断，IQR 与稳健 z（MAD）同时算，任一命中即 outlier
+  iqr_k: 3.0
+  mad_z_threshold: 3.5
+  min_group_size: 8
+  group_by: ["analyte_norm", "batch"]
+  # 命中后的三种处置，按指标配置；默认 retain（保留原值只打标），
+  # cap 用 valid_range 与 IQR 上下界的交集盖帽，exclude 移出 value 但保留行
+  action: "retain"
+  actions_allowed: ["retain", "cap", "exclude"]
+  basis: "物理量程判不可能值，IQR 与 MAD 稳健 z 判离群；n<8 不判（四分位数与 MAD 不稳）。默认 retain：题面要求给出保留理由，而非删掉观测。"
+
+# 不可能值（超出 valid_range）与异常值区分处理
+range_violation:
+  action: "flag_invalid_keep_raw"
+  basis: "超出方法量程的值几乎必为录入错误（如小数点错位），标 invalid_range，值保留在 value_raw，不进入 value 列。"
+
+# ---------------------------------------------------------------
+# 6. 去重优先级（同主键多条时保留谁）
+# ---------------------------------------------------------------
+dedup:
+  keep_order:
+    - {field: "value_present", prefer: true, basis: "有有效数值的记录优先于缺失记录"}
+    - {field: "method_match_register", prefer: true, basis: "方法与登记表一致者优先，可排除误挂批次"}
+    - {field: "measure_date_parsed", prefer: "earliest", basis: "同一测定重复录入时，原始记录日期早于后续补录，取早者"}
+    - {field: "row_index", prefer: "smallest", basis: "仍并列时取文件内靠前的行，保证确定性"}
+  near_duplicate_detection:
+    - "sample_id 大小写/空格/下划线差异"
+    - "unit 写法差异（mg/l vs mg/L）导致同值不同记录"
+    - "日期格式差异"
+  report_field: "dup_groups"
+
+# ---------------------------------------------------------------
+# 7. 结构噪声行识别
+# ---------------------------------------------------------------
+structural_noise:
+  analyte_prefixes: ["注", "备注", "说明", "合计", "总计", "小计", "平均", "NOTE", "TOTAL", "SUM", "AVG"]
+  empty_row_max_nonnull: 0
+  action: "move_to_rejects_with_reason"
+
+# ---------------------------------------------------------------
+# 8. 日期解析（保留原值映射，禁止静默丢）
+# ---------------------------------------------------------------
+date_parsing:
+  excel_serial_range: [20000, 60000]
+  excel_epoch: "1899-12-30"
+  formats:
+    - "%Y-%m-%d"
+    - "%Y/%m/%d"
+    - "%Y.%m.%d"
+    - "%Y年%m月%d日"
+    - "%d/%m/%Y"
+    - "%m/%d/%Y"
+    - "%Y%m%d"
+  ambiguity_policy: "if both %d/%m/%Y and %m/%d/%Y parse and differ -> mark date_ambiguous, keep raw, do not guess"
+  output_format: "%Y-%m-%d"
+  unmapped_action: "keep raw, level=entry_missing, flag date_unparsed"
+
+# ---------------------------------------------------------------
+# 9. 跨表主键对齐
+# ---------------------------------------------------------------
+key_alignment:
+  left: "measurements"
+  right: "lab_register"
+  on: "sample_id_norm"
+  unmatched_action: "report_both_sides"
+  report_fields: ["left_only_sample_ids", "right_only_sample_ids"]
+  basis: "未匹配行不得静默丢弃：left_only 保留但仍输出并标 key_unmatched_left，供人工确认是否漏登记。"
+
+# ---------------------------------------------------------------
+# 10. 输出与浮点格式
+# ---------------------------------------------------------------
+output:
+  # value 列保留输入精度：双精度 17 位有效数字才保证往返无损，%.15g 在末位仍可能丢一位
+  value_precision: "preserve"
+  value_float_repr: "%.17g"
+  # 展示层格式化只作用于 value_display，不影响 value
+  display_format: "%.6g"
+  float_significant_digits: 6
+  float_format: "%.6g"
+  sort_keys: ["sample_id_norm", "analyte_norm", "replicate_norm"]
+  keep_original_columns: true
+  clean_columns:
+    - row_index
+    - sample_id
+    - sample_id_norm
+    - analyte
+    - analyte_norm
+    - replicate
+    - replicate_norm
+    - value_raw
+    - unit_raw
+    - value
+    - value_display
+    - unit
+    - missing_level
+    - unit_status
+    - outlier_action
+    - qc_flags
+    - measure_date
+    - measure_date_raw
+    - method
+    - status
+  random_seed: 20261214

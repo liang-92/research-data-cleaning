@@ -1,0 +1,118 @@
+{
+  "scenario": "input_confidence 三点实跑 + 两例单维塌陷",
+  "threshold_default": 0.6,
+  "formula": null,
+  "rows": [
+    {
+      "target": 0.55,
+      "actual_confidence": 0.55,
+      "unknown_analyte_ratio": 0.875,
+      "status": "partial",
+      "rc": 0,
+      "confidence": 0.55,
+      "threshold": 0.6,
+      "applied": true,
+      "requires_review_n": 2,
+      "requires_review_targets": [
+        "unit_raw",
+        "analyte"
+      ],
+      "contract_missing": [],
+      "field_count": 19,
+      "triggered_by": [
+        "unknown_analyte_rate=0.875>0.5"
+      ]
+    },
+    {
+      "target": 0.6,
+      "actual_confidence": 0.6,
+      "unknown_analyte_ratio": 0.625,
+      "status": "partial",
+      "rc": 0,
+      "confidence": 0.6,
+      "threshold": 0.6,
+      "applied": true,
+      "requires_review_n": 2,
+      "requires_review_targets": [
+        "unit_raw",
+        "analyte"
+      ],
+      "contract_missing": [],
+      "field_count": 19,
+      "triggered_by": [
+        "unknown_analyte_rate=0.625>0.5"
+      ]
+    },
+    {
+      "target": 0.65,
+      "actual_confidence": 0.65,
+      "unknown_analyte_ratio": 0.375,
+      "status": "ok",
+      "rc": 0,
+      "confidence": 0.65,
+      "threshold": 0.6,
+      "applied": false,
+      "requires_review_n": 0,
+      "requires_review_targets": [],
+      "contract_missing": [],
+      "field_count": 19,
+      "triggered_by": []
+    }
+  ],
+  "checks": [
+    {
+      "target": 0.55,
+      "confidence_hit": true,
+      "trigger_matches_design": true,
+      "contract_12_fields": true,
+      "review_implies_partial": true,
+      "status": "partial",
+      "applied": true
+    },
+    {
+      "target": 0.6,
+      "confidence_hit": true,
+      "trigger_matches_design": true,
+      "contract_12_fields": true,
+      "review_implies_partial": true,
+      "status": "partial",
+      "applied": true
+    },
+    {
+      "target": 0.65,
+      "confidence_hit": true,
+      "trigger_matches_design": true,
+      "contract_12_fields": true,
+      "review_implies_partial": true,
+      "status": "ok",
+      "applied": false
+    }
+  ],
+  "all_pass": true,
+  "floor_cases": [
+    {
+      "mode": "unit_dead",
+      "confidence": 0.7,
+      "applied": true,
+      "triggered_by": [
+        "unit_parseable_rate=0.000<0.5"
+      ],
+      "requires_review_n": 1,
+      "status": "partial",
+      "expect_dim": "unit_parseable_rate",
+      "ok": true
+    },
+    {
+      "mode": "analyte_dead",
+      "confidence": 0.8,
+      "applied": true,
+      "triggered_by": [
+        "unknown_analyte_rate=1.000>0.5"
+      ],
+      "requires_review_n": 1,
+      "status": "partial",
+      "expect_dim": "unknown_analyte_rate",
+      "ok": true
+    }
+  ]
+}

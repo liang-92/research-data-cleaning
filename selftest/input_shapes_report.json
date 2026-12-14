@@ -1,0 +1,416 @@
+{
+  "checks": [
+    {
+      "id": "S1",
+      "name": "只有图片无法解析 -> fail 而不是 0 行冒充",
+      "pass": true,
+      "evidence": {
+        "status": "fail",
+        "findings": [
+          {
+            "code": "input_format_unreadable",
+            "message": "输入不是可读表格，且 PDF/图片抽取路径未取到结构化表；未输出空表冒充结果",
+            "affected_rows": null,
+            "evidence": "result.json#extraction"
+          }
+        ],
+        "extraction": {
+          "input_dir": ".",
+          "files": [
+            {
+              "name": "page1.png",
+              "suffix": ".png",
+              "bytes": 40
+            }
+          ],
+          "formats": {
+            "tabular": [],
+            "excel": [],
+            "pdf": [],
+            "image": [
+              "page1.png"
+            ]
+          },
+          "path": "none",
+          "tool": "",
+          "tables": [],
+          "rows": 0,
+          "cols": 0,
+          "confidence": 0.0,
+          "blocked": true,
+          "notes": [
+            "既没有 csv/tsv/txt/xlsx，也没有 pdf；无可读输入"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S2",
+      "name": "PDF 文本层 -> 抽表 -> 正常清洗",
+      "pass": true,
+      "evidence": {
+        "status": "ok",
+        "extraction": {
+          "input_dir": ".",
+          "files": [
+            {
+              "name": "case.json",
+              "suffix": ".json",
+              "bytes": 57
+            },
+            {
+              "name": "table1.pdf",
+              "suffix": ".pdf",
+              "bytes": 1843
+            }
+          ],
+          "formats": {
+            "tabular": [],
+            "excel": [],
+            "pdf": [
+              "table1.pdf"
+            ],
+            "image": []
+          },
+          "path": "pdf_text",
+          "tool": "pdftotext",
+          "tables": [
+            {
+              "source": "table1.pdf",
+              "out": "_extracted/measurements.csv",
+              "tool": "pdftotext",
+              "rows": 5,
+              "cols": 6,
+              "confidence": 1.0
+            }
+          ],
+          "rows": 5,
+          "cols": 6,
+          "confidence": 1.0,
+          "blocked": false,
+          "notes": []
+        },
+        "clean_rows": 5,
+        "columns": [
+          "row_index",
+          "sample_id",
+          "sample_id_norm",
+          "analyte",
+          "analyte_norm",
+          "replicate",
+          "replicate_norm",
+          "value_raw"
+        ]
+      }
+    },
+    {
+      "id": "S3",
+      "name": "同一样品跨表重复、单位 mg/L 与 ug/mL 千倍关系 -> 换算后识别为同一测量",
+      "pass": true,
+      "evidence": {
+        "cod_rows": [
+          {
+            "sample_id": "S-001",
+            "value_raw": "1.2",
+            "unit_raw": "mg/L",
+            "value": "1.2",
+            "unit": "mg/L"
+          },
+          {
+            "sample_id": "S-002",
+            "value_raw": "8.0",
+            "unit_raw": "mg/L",
+            "value": "8",
+            "unit": "mg/L"
+          }
+        ],
+        "unit_conversions": [
+          "do_not_impute:on",
+          "stat_lower:off"
+        ],
+        "dedup_groups": {
+          "input_rows": 4,
+          "structural_rejected": 0,
+          "duplicates_dropped": 1,
+          "dropped_rows": 1,
+          "output_rows": 3
+        }
+      }
+    },
+    {
+      "id": "S4",
+      "name": "数值相近但批次不同 -> 两行都保留并标 similar_row_diff_batch",
+      "pass": true,
+      "evidence": {
+        "rows": [
+          {
+            "sample_id": "S-001",
+            "value": "42.5",
+            "batch": "B01",
+            "qc_flags": "similar_row_diff_batch"
+          },
+          {
+            "sample_id": "S-001",
+            "value": "42.600000000000001",
+            "batch": "B02",
+            "qc_flags": "similar_row_diff_batch"
+          }
+        ],
+        "flags": [
+          "similar_row_kept_by_batch:2",
+          "do_not_impute:on",
+          "stat_lower:off"
+        ]
+      }
+    },
+    {
+      "id": "S5",
+      "name": "质量报告声明值与清洗表对账 -> 不一致逐条列出",
+      "pass": true,
+      "evidence": {
+        "reconciliation": {
+          "checked": 3,
+          "mismatch_count": 1,
+          "mismatches": [
+            {
+              "analyte": "COD",
+              "metric": "observed_rows",
+              "stated": 3.0,
+              "computed": 1.0,
+              "diff": -2.0,
+              "match": false,
+              "source": "quality_report.md"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "S6",
+      "name": "xlsx 工作簿 -> 抽首张非空表 -> 正常清洗",
+      "pass": true,
+      "evidence": {
+        "extraction": {
+          "input_dir": ".",
+          "files": [
+            {
+              "name": "case.json",
+              "suffix": ".json",
+              "bytes": 59
+            },
+            {
+              "name": "measurements.xlsx",
+              "suffix": ".xlsx",
+              "bytes": 5101
+            }
+          ],
+          "formats": {
+            "tabular": [],
+            "excel": [
+              "measurements.xlsx"
+            ],
+            "pdf": [],
+            "image": []
+          },
+          "path": "excel",
+          "tool": "openpyxl",
+          "tables": [
+            {
+              "source": "measurements.xlsx",
+              "dest": "measurements.csv",
+              "rows": 3,
+              "cols": 8,
+              "engine": "openpyxl"
+            }
+          ],
+          "rows": 3,
+          "cols": 8,
+          "confidence": 1.0,
+          "blocked": false,
+          "notes": [
+            "从工作簿抽出首张非空表并落 _extracted/"
+          ]
+        },
+        "clean_rows": 3,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "S7",
+      "name": "异常处置三选一 -> retain 保留原值 / cap 盖帽 / exclude 清空，三分支都可执行",
+      "pass": true,
+      "evidence": {
+        "retain": {
+          "outlier_action": "retain",
+          "value": 500.0,
+          "flagged": 1
+        },
+        "cap": {
+          "outlier_action": "cap",
+          "value": 14.5,
+          "flagged": 1
+        },
+        "exclude": {
+          "outlier_action": "exclude",
+          "value": null,
+          "flagged": 1
+        }
+      }
+    },
+    {
+      "id": "S8",
+      "name": "分隔符错导致单列 -> 报 fail/partial 并留痕，不按单列静默清洗",
+      "pass": true,
+      "evidence": {
+        "status": "fail",
+        "extraction": {
+          "input_dir": ".",
+          "files": [
+            {
+              "name": "case.json",
+              "suffix": ".json",
+              "bytes": 59
+            },
+            {
+              "name": "measurements.csv",
+              "suffix": ".csv",
+              "bytes": 69
+            }
+          ],
+          "formats": {
+            "tabular": [
+              "measurements.csv"
+            ],
+            "excel": [],
+            "pdf": [],
+            "image": []
+          },
+          "path": "tabular",
+          "tool": "none",
+          "tables": [],
+          "rows": 0,
+          "cols": 0,
+          "confidence": 0.0,
+          "blocked": true,
+          "notes": [
+            "目录里已有可读表格，跳过抽取",
+            "delimiter_not_resolved:measurements.csv 首行切不出两列（疑似全角标点或异常分隔符），拒绝按单列清洗"
+          ],
+          "delimiter_check": [
+            {
+              "file": "measurements.csv",
+              "columns": 1,
+              "candidates": [
+                ",",
+                "\t",
+                ";",
+                "|"
+              ],
+              "override": null
+            }
+          ],
+          "recovery": {
+            "reason": "delimiter_not_resolved",
+            "file": "measurements.csv",
+            "first_line": "sample_id；analyte；value_raw",
+            "options": [
+              {
+                "flag": "--delimiter-hex",
+                "suggest": "FF1B",
+                "usage": "首选：用码位指定，不受终端编码影响，例如 --delimiter-hex FF1B"
+              },
+              {
+                "flag": "--delimiter",
+                "suggest": "'；'（首行命中 2 处）",
+                "usage": "与上一条等价；LANG=C 的容器里直接传全角字符可能被吞成问号，优先用 --delimiter-hex"
+              },
+              {
+                "flag": "--single-column-ok",
+                "suggest": "若这张表本来就是单列（长表/键值对/逐行日志），加此开关放行"
+              }
+            ]
+          }
+        },
+        "flags": [
+          "fail:input_format"
+        ]
+      }
+    },
+    {
+      "id": "S9",
+      "name": "守卫留人工口 -> 默认拦、首选给码位写法、三种写法都能越过、单列可放行",
+      "pass": true,
+      "evidence": {
+        "semicolon_default_blocked": true,
+        "with_fullwidth_override": false,
+        "with_hex_override": false,
+        "onecol_default_blocked": true,
+        "onecol_with_switch": false,
+        "options": [
+          [
+            "--delimiter-hex",
+            "FF1B"
+          ],
+          [
+            "--delimiter",
+            "'；'（首行命中 2 处）"
+          ],
+          [
+            "--single-column-ok",
+            "若这张表本来就是单列（长表/键值对/逐行日志），加此开关放行"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "S10",
+      "name": "case.json 宽松读 -> 陌生键原样回显、非法 JSON 不崩、表格照常清洗",
+      "pass": true,
+      "evidence": {
+        "weird_status": "ok",
+        "input_keys": {
+          "标题": "string",
+          "任务": "string",
+          "合同": "object",
+          "清单": "array[3]"
+        },
+        "broken_status": "ok",
+        "broken_case_file": {
+          "exists": true,
+          "parsed": false,
+          "error": "JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+          "key_count": 0
+        }
+      }
+    },
+    {
+      "id": "S11",
+      "name": "UTF-16 中文 CSV（含无 BOM）正常清洗，真二进制仍判 fail",
+      "pass": true,
+      "evidence": {
+        "S11a_utf16le_bom": {
+          "status": "partial",
+          "rows": 2,
+          "ok": true
+        },
+        "S11b_utf16be_bom": {
+          "status": "partial",
+          "rows": 2,
+          "ok": true
+        },
+        "S11c_utf16le_nobom": {
+          "status": "partial",
+          "rows": 2,
+          "ok": true
+        },
+        "S11d_binary_junk": {
+          "status": "fail",
+          "ok": true
+        }
+      }
+    }
+  ],
+  "passed": 11,
+  "total": 11,
+  "skipped": 0
+}
