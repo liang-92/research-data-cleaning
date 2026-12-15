@@ -13,6 +13,8 @@ python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --r
 # 产物：/app/output/{clean.csv, rejects.csv, qc_report.json, schema.json, manifest.json, run.jsonl, result.json}
 ```
 
+依赖：`pandas>=2.2,<4`、`PyYAML>=6`（pandas 2.2.3 与 3.1.2 各跑过全量自测；3.x 的 str dtype 缺失值不再是 "nan" 字符串，文本统计与排序统一走 `text_series()`）。
+
 跑完先看 `result.json` 的 `status` 与 `flags`：`status=ok` 且 `flags` 里只有 `do_not_impute:on`、`stat_lower:off` 属正常；出现 `schema_low_confidence`、`unmapped_tokens`、`quality_report_mismatch` 时按 `qc_report.json` 对应段落核对。`status=fail` 表示输入不是可读表格（PDF/图片抽取也没成功），
 
 输入是 PDF 或扫描图时会自动走抽取（pdf-text-tool → pdftotext → pypdf/PyMuPDF，取不到文本层再走 OCR）。走了哪条路、抽到几行几列、置信度多少，全写在 `result.json` 的 `extraction` 段。
@@ -98,7 +100,7 @@ python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --r
 
     python selftest/build_mock_cases.py --out ../_evidence/fixtures_A  # 首次运行先造夹具：一条命令、种子固定、可复现，不依赖任何外部数据
     python selftest/run_selftest.py        # 3 夹具 × 3 次，要求 9/9、值准确率与四态准确率 1.0
-    python selftest/fault_injection.py     # 7 类故障，要求 7/7
+    python selftest/fault_injection.py     # 10 类故障，要求 10/10
     python selftest/input_shapes.py        # 11 项：图片 fail / PDF 抽表 / xlsx 抽表 / 跨表单位千倍 / 相似不同批 / 报告对账 / 异常三选一 / 分隔符单列必须拦 / 分隔符三种写法 / case.json 宽松读 / UTF-16 中文明清
     python selftest/schema_portability.py  # 四类表头与哨兵变体 11 条断言，含"非检出 value 全 NULL、无 0 污染"
     python selftest/independent_recompute.py  # 不复用主代码的第二实现，逐键比对四态

@@ -277,7 +277,18 @@ def main() -> int:
     if args.show:
         for m in report["mismatches"][: args.show]:
             print(json.dumps(m, ensure_ascii=False, default=str)[:600])
-    print(json.dumps({"status": report["status"], "checked": report["checked"], "failed": report["failed"]}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "status": report["status"],
+                "checked": report["checked"],
+                "passed": report["checked"] - report["failed"],
+                "failed": report["failed"],
+            },
+            ensure_ascii=False,
+        )
+    )
+    print(f"一致性检查通过 {report['checked'] - report['failed']} 条，失败 {report['failed']} 条")
     return 0 if report["status"] == "pass" else 1
 
 

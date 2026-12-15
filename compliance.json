@@ -1,22 +1,24 @@
 {
   "root": ".",
   "include_generated": false,
-  "included_files": 50,
+  "included_files": 49,
+  "self_report_excluded": "compliance.json",
+  "self_report_note": "计数不含本报告自身；包内文件总数 = included_files + 1",
   "excluded_generated_files": 0,
   "excluded_sample": [],
   "checks": {
     "file_count": {
-      "value": 50,
+      "value": 49,
       "limit": 50,
       "ok": true
     },
     "largest_file": {
-      "value": 89738,
+      "value": 100859,
       "limit": 512000,
       "ok": true
     },
     "total_bytes": {
-      "value": 527193,
+      "value": 551576,
       "limit": 2097152,
       "ok": true
     },
@@ -37,7 +39,7 @@
       "ok": true,
       "detail": {
         "exists": true,
-        "bytes": 14179,
+        "bytes": 14380,
         "within_8kb": false,
         "note_8kb": "8KB 是内部建议值，不是平台合规线；硬限为 500KB/文件、2MB/总量",
         "fields": [
@@ -72,17 +74,12 @@
     },
     {
       "file": "audit\\audit_rounds.md",
-      "bytes": 4529,
+      "bytes": 4582,
       "utf8": true
     },
     {
       "file": "audit\\defect_log.md",
-      "bytes": 4453,
-      "utf8": true
-    },
-    {
-      "file": "audit\\redteam.md",
-      "bytes": 5543,
+      "bytes": 10003,
       "utf8": true
     },
     {
@@ -97,12 +94,7 @@
     },
     {
       "file": "CHANGELOG.md",
-      "bytes": 6846,
-      "utf8": true
-    },
-    {
-      "file": "compliance.json",
-      "bytes": 6450,
+      "bytes": 10505,
       "utf8": true
     },
     {
@@ -137,12 +129,17 @@
     },
     {
       "file": "README.md",
-      "bytes": 2846,
+      "bytes": 3201,
       "utf8": true
     },
     {
       "file": "references\\notes.md",
       "bytes": 14245,
+      "utf8": true
+    },
+    {
+      "file": "RUBRIC.md",
+      "bytes": 5995,
       "utf8": true
     },
     {
@@ -162,17 +159,17 @@
     },
     {
       "file": "scripts\\clean_pipeline.py",
-      "bytes": 89738,
+      "bytes": 100859,
       "utf8": true
     },
     {
       "file": "scripts\\compliance_check.py",
-      "bytes": 10305,
+      "bytes": 11442,
       "utf8": true
     },
     {
       "file": "scripts\\consistency_check.py",
-      "bytes": 12030,
+      "bytes": 12317,
       "utf8": true
     },
     {
@@ -187,7 +184,7 @@
     },
     {
       "file": "scripts\\io_probe.py",
-      "bytes": 8458,
+      "bytes": 9101,
       "utf8": true
     },
     {
@@ -227,17 +224,17 @@
     },
     {
       "file": "selftest\\fault_injection.py",
-      "bytes": 11130,
+      "bytes": 17315,
       "utf8": true
     },
     {
       "file": "selftest\\fault_report.json",
-      "bytes": 1236,
+      "bytes": 2240,
       "utf8": true
     },
     {
       "file": "selftest\\gain_report.json",
-      "bytes": 5222,
+      "bytes": 5391,
       "utf8": true
     },
     {
@@ -297,17 +294,17 @@
     },
     {
       "file": "selftest\\test_report.json",
-      "bytes": 19359,
+      "bytes": 19260,
       "utf8": true
     },
     {
       "file": "SKILL.md",
-      "bytes": 14179,
+      "bytes": 14380,
       "utf8": true
     },
     {
       "file": "SUBMISSION.md",
-      "bytes": 7750,
+      "bytes": 7866,
       "utf8": true
     },
     {

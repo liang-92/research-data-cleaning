@@ -1,4 +1,5 @@
-"""异常分支注入测试：空表、全列缺失、文件损坏、单位不明、主键冲突、缺登记表、无契约。
+"""异常分支注入测试：零字节空表、仅表头、GB18030 编码、日期全不可解析、
+全列缺失、文件损坏、单位不明、主键冲突、缺登记表、无契约、混合类型列。
 
 每个场景都必须：进程不崩溃（无未捕获 traceback）、产出合法 result.json、
 给出明确 status 与可追溯日志。任一条不满足即判定该场景失败。
@@ -67,11 +68,39 @@ def read_outputs(output_dir: Path) -> tuple[dict | None, dict | None]:
     return result, qc
 
 
-def scenario_empty(workdir: Path) -> dict:
-    inp = prepare(workdir, "empty-table")
+def scenario_empty_file(workdir: Path) -> dict:
+    """零字节文件：文件存在但没有表头。应走空表分支，不能落成 pipeline_failed。"""
+    inp = prepare(workdir, "empty-file")
+    (inp / "measurements.csv").write_bytes(b"")
+    out = workdir / "empty-file" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    codes = [f["code"] for f in (result or {}).get("findings", [])]
+    clean_csv = out / "clean.csv"
+    rows = len(pd.read_csv(clean_csv, dtype=str, keep_default_na=False)) if clean_csv.exists() else -1
+    ok = (
+        proc["rc"] == 0
+        and result is not None
+        and result["status"] == "partial"
+        and "empty_input_table" in codes
+        and (qc or {}).get("empty_input") is True
+        and rows == 0
+    )
+    return {
+        "scenario": "empty_file",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "findings": codes,
+        "clean_rows": rows,
+        "rc": proc["rc"],
+    }
+
+
+def scenario_header_only(workdir: Path) -> dict:
+    inp = prepare(workdir, "header-only")
     df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
     df.head(0).to_csv(inp / "measurements.csv", index=False, encoding="utf-8")
-    out = workdir / "empty-table" / "out"
+    out = workdir / "header-only" / "out"
     proc = run_pipeline(inp, out)
     result, qc = read_outputs(out)
     codes = [f["code"] for f in (result or {}).get("findings", [])]
@@ -82,7 +111,72 @@ def scenario_empty(workdir: Path) -> dict:
         and "empty_input_table" in codes
         and (qc or {}).get("empty_input") is True
     )
-    return {"scenario": "empty_table", "ok": ok, "status": (result or {}).get("status"), "findings": codes, "rc": proc["rc"]}
+    return {"scenario": "header_only", "ok": ok, "status": (result or {}).get("status"), "findings": codes, "rc": proc["rc"]}
+
+
+def scenario_encoding_gbk(workdir: Path) -> dict:
+    """GB18030 编码的中文表：应被探测出来并按原编码读入，而不是当乱码或二进制。
+
+    断言三件事：探测结果确实是 gb18030、行数与 UTF-8 版一致、清洗后没有替换字符。
+    """
+    inp = prepare(workdir, "encoding-gb18030")
+    df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
+    expected_rows = len(df)
+    df.to_csv(inp / "measurements.csv", index=False, encoding="gb18030")
+    out = workdir / "encoding-gb18030" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    probed = ((qc or {}).get("inputs") or [{}])[0].get("encoding")
+    clean_csv = out / "clean.csv"
+    rows = len(pd.read_csv(clean_csv, dtype=str, keep_default_na=False)) if clean_csv.exists() else -1
+    mojibake = 0
+    if clean_csv.exists():
+        clean = pd.read_csv(clean_csv, dtype=str, keep_default_na=False)
+        joined = " ".join(clean["analyte_raw"].astype(str).tolist()) if "analyte_raw" in clean.columns else ""
+        mojibake = joined.count("\ufffd")
+    ok = (
+        proc["rc"] == 0
+        and (result or {}).get("status") == "ok"
+        and probed == "gb18030"
+        and rows > 0
+        and rows <= expected_rows
+        and mojibake == 0
+    )
+    return {
+        "scenario": "encoding_gb18030",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "probed_encoding": probed,
+        "clean_rows": rows,
+        "input_rows": expected_rows,
+        "replacement_chars": mojibake,
+        "rc": proc["rc"],
+    }
+
+
+def scenario_date_unparsable(workdir: Path) -> dict:
+    """measure_date 全部不可解析：应逐行留痕到 date_conversions.unparsed，不崩、不静默。"""
+    inp = prepare(workdir, "date-unparsable")
+    df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
+    df["measure_date"] = ["not-a-date" if i % 2 == 0 else "2023-13-45" for i in range(len(df))]
+    df.to_csv(inp / "measurements.csv", index=False, encoding="utf-8")
+    out = workdir / "date-unparsable" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    date_stats = (qc or {}).get("date_conversions") or {}
+    ok = (
+        proc["rc"] == 0
+        and (result or {}).get("status") in {"ok", "partial"}
+        and int(date_stats.get("unparsed", 0)) > 0
+        and "Traceback (most recent call last)" not in proc["stderr_tail"]
+    )
+    return {
+        "scenario": "date_unparsable",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "date_conversions": date_stats,
+        "rc": proc["rc"],
+    }
 
 
 def scenario_all_missing(workdir: Path) -> dict:
@@ -247,14 +341,65 @@ def scenario_no_contract(workdir: Path) -> dict:
     }
 
 
+def scenario_mixed_dtype_cells(workdir: Path) -> dict:
+    """混合类型列：同一列里 数值 + 文本 + 空单元格，另加一行字段不足。
+
+    字段不足的行会被 pandas 补成 NaN（float），与同列的字符串混在一起；
+    pandas 3 的 str 列经 astype(str) 仍是 NaN 而不是 "nan"，一旦进 sorted()
+    就抛 TypeError: '<' not supported between instances of 'float' and 'str'。
+    要求：进程不崩、状态正常、文本原值保留、单位串全为字符串。
+    """
+    inp = prepare(workdir, "mixed-dtype-cells")
+    lines = [
+        "sample_id,analyte,replicate,value_raw,unit_raw,measure_date,method",
+        "S-001,COD,R1,42.5,mg/L,2023-06-15,重铬酸钾法",
+        "S-002,COD,R1,约41,mg/L,2023-06-15,重铬酸钾法",
+        "S-003,COD,R1,,,2023-06-15,重铬酸钾法",
+        "S-004,COD,R1,40.1,mg/L,2023-06-16,重铬酸钾法",
+        "S-005,COD",  # 字段不足：unit_raw / measure_date 等被补成 NaN(float)
+    ]
+    (inp / "measurements.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out = workdir / "mixed-dtype-cells" / "out"
+    proc = run_pipeline(inp, out)
+    result, _qc = read_outputs(out)
+    clean_csv = out / "clean.csv"
+    clean = pd.read_csv(clean_csv, dtype=str, keep_default_na=False) if clean_csv.exists() else pd.DataFrame()
+    codes = [f.get("code") for f in (result or {}).get("findings", [])]
+    units = ((result or {}).get("input_inventory") or {}).get("unit_strings", [])
+    row = clean[clean["sample_id"] == "S-002"]
+    s002 = row.iloc[0].to_dict() if len(row) else {}
+    ok = (
+        proc["rc"] == 0
+        and "pipeline_failed" not in codes
+        and "mixed_dtype_comparison" not in codes
+        and (result or {}).get("status") in {"ok", "partial"}
+        and all(isinstance(u, str) for u in units)
+        and s002.get("value_raw") == "约41"
+        and s002.get("missing_level") == "not_measured"
+    )
+    return {
+        "scenario": "mixed_dtype_cells",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "rc": proc["rc"],
+        "findings": codes,
+        "unit_strings": units,
+        "s002": {"value_raw": s002.get("value_raw"), "missing_level": s002.get("missing_level")},
+    }
+
+
 SCENARIOS = [
-    ("empty_table", scenario_empty),
+    ("empty_file", scenario_empty_file),
+    ("header_only", scenario_header_only),
+    ("encoding_gb18030", scenario_encoding_gbk),
+    ("date_unparsable", scenario_date_unparsable),
     ("all_missing_column", scenario_all_missing),
     ("corrupted_file", scenario_corrupted),
     ("unit_unknown", scenario_unit_unknown),
     ("key_conflict", scenario_key_conflict),
     ("no_register", scenario_no_register),
     ("no_contract", scenario_no_contract),
+    ("mixed_dtype_cells", scenario_mixed_dtype_cells),
 ]
 
 

@@ -179,6 +179,14 @@ def read_table(path: str | Path) -> tuple[pd.DataFrame, dict]:
     伪装成"清洗成功"，比直接报错更糟。
     """
     path = Path(path)
+    # 零字节文件是"没有数据的表"，不是"读不了的表"。
+    # 交给上面的空表分支按 partial + empty_input_table 处理，比让它在这里抛
+    # EmptyDataError、最后落成笼统的 pipeline_failed 更准确：后者把"表是空的"
+    # 说成"管线坏了"，读者会去查代码而不是查输入。
+    if path.suffix.lower() not in {".xlsx", ".xls"} and path.stat().st_size == 0:
+        empty = pd.DataFrame()
+        return empty, {"path": str(path), "encoding": None, "delimiter": None, "has_bom": False,
+                       "empty_file": True, "reader": "csv", "n_data_lines": 0, "columns": []}
     # NUL 守卫只针对文本表：xlsx/xls 本来就是二进制，走下面的 excel 分支。
     # 但"含 NUL"不等于"二进制"——Excel 导出的"Unicode 文本"就是 UTF-16，
     # 每隔一个字节一个 NUL，直接判二进制会把最该洗干净的一类输入打死。

@@ -1,15 +1,47 @@
 {
-  "scenarios": 7,
-  "passed": 7,
+  "scenarios": 11,
+  "passed": 11,
   "pass_rate": 1.0,
   "results": [
     {
-      "scenario": "empty_table",
+      "scenario": "empty_file",
       "ok": true,
       "status": "partial",
       "findings": [
         "empty_input_table"
       ],
+      "clean_rows": 0,
+      "rc": 0
+    },
+    {
+      "scenario": "header_only",
+      "ok": true,
+      "status": "partial",
+      "findings": [
+        "empty_input_table"
+      ],
+      "rc": 0
+    },
+    {
+      "scenario": "encoding_gb18030",
+      "ok": true,
+      "status": "ok",
+      "probed_encoding": "gb18030",
+      "clean_rows": 528,
+      "input_rows": 536,
+      "replacement_chars": 0,
+      "rc": 0
+    },
+    {
+      "scenario": "date_unparsable",
+      "ok": true,
+      "status": "ok",
+      "date_conversions": {
+        "excel_serial": 0,
+        "format_table": 0,
+        "unparsed": 534,
+        "ambiguous": 0
+      },
       "rc": 0
     },
     {
@@ -57,6 +89,22 @@
       "status": "ok",
       "contract_source": "default_schema",
       "rc": 0
+    },
+    {
+      "scenario": "mixed_dtype_cells",
+      "ok": true,
+      "status": "ok",
+      "rc": 0,
+      "findings": [
+        "key_alignment_gap"
+      ],
+      "unit_strings": [
+        "mg/L"
+      ],
+      "s002": {
+        "value_raw": "约41",
+        "missing_level": "not_measured"
+      }
     }
   ],
   "all_passed": true

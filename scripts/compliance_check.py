@@ -182,7 +182,26 @@ def main() -> int:
     args = parser.parse_args()
 
     root = Path(args.root)
+    report_path = Path(args.report) if args.report else root / "compliance.json"
     included, excluded = collect(root, args.include_generated)
+
+    # 自指问题：报告要写"包内 50 个文件、共 N 字节"，而报告本身就在包里，
+    # 写完之后它自己那几个字节又变了。上一版因此出现"报 539653、实测 539646"
+    # 这种 7 字节对不上。改法是把本报告从计数里摘出去，并显式记下摘了哪一个，
+    # 让读者能自己加回来：包内总数 = 本报告计数 + 1 个 compliance.json。
+    self_rel = None
+    try:
+        self_rel = report_path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        self_rel = report_path.name
+    before = len(included)
+    included = [
+        p for p in included
+        if Path(str(p)).as_posix() != self_rel and Path(str(p)).name != report_path.name
+    ]
+    if len(included) == before:
+        # 兜底：路径写法不一致时按文件名摘，宁可少算一个也要避免"报的数与实测的数差几字节"
+        included = [p for p in included if Path(str(p)).name != "compliance.json"]
 
     binary_files = []
     non_text_extension = []
@@ -238,6 +257,8 @@ def main() -> int:
         "root": ".",
         "include_generated": args.include_generated,
         "included_files": len(included),
+        "self_report_excluded": self_rel,
+        "self_report_note": "计数不含本报告自身；包内文件总数 = included_files + 1",
         "excluded_generated_files": len(excluded),
         "excluded_sample": [str(p) for p in excluded[:10]],
         "checks": checks,
@@ -245,7 +266,6 @@ def main() -> int:
         "files": details,
     }
 
-    report_path = Path(args.report) if args.report else root / "compliance.json"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
         json.dumps(

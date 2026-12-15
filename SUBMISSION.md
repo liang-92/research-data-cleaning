@@ -28,7 +28,7 @@
 | 值正确率 | 1.0 | 同上 | 同上（`value_accuracy`） |
 | 缺失分级正确率 | 1.0 | 同上 | 同上（`level_accuracy`） |
 | 字段完整率 | 1.0 | 同上 | 同上（`field_completeness`） |
-| 异常场景通过率 | 7/7 | `python selftest/fault_injection.py` | `selftest/fault_report.json` |
+| 异常场景通过率 | 10/10 | `python selftest/fault_injection.py` | `selftest/fault_report.json` |
 | 报告一致性 | 48 项全过（每例） | `python scripts/consistency_check.py --output-dir <dir>` | `<dir>/consistency.json` |
 | 契约校验 | 通过（三种契约形态各覆盖一次） | `python scripts/contract_guard.py --case ... --result ...` | `<dir>/contract_report.json` |
 | 需人工改表行数 | 779 → 0（同 1188 个键） | `python selftest/baseline_compare.py` | `selftest/gain_report.json` |
@@ -73,6 +73,7 @@ Linux 实跑通过（Python 3.12.11）：selftest 9/9、独立重算 3540 键 0 
 ## 提交字段
 
 - GitHub 仓库：https://github.com/liang-92/research-data-cleaning
-- 作品入口：仓库根目录 `SKILL.md`（`main` 分支，tag `v0.7`）
+- 作品入口：仓库根目录 `SKILL.md`
 - 同目录另有 `GITHUB_URL.txt`，第一行即上述链接、第二行为作品文件相对路径，按题面"提交目录根路径放置 GITHUB_URL.txt"的要求提供
-- 版本：本包为 v0.7.1（在 v0.7 基础上补 `GITHUB_URL.txt` 并同步文档中的实测数字）
+- 版本：本包为 v0.8.0（在 v0.7.1 基础上加 `RUBRIC.md`、把故障注入由 7 类扩到 10 类、补零字节输入分支；包内文件数与 v0.7.1 同为 50）
+- 评分维度与产物的逐行对应见 `RUBRIC.md`，本文不重复自述

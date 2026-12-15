@@ -46,6 +46,164 @@ STATUS_PRIORITY = [
 
 HEADER_UNIT_RE = None  # 延迟编译，避免在模块导入期引入正则依赖
 
+# pandas 对"同一列里数值和文本混着"的推断结果。mixed-integer 是 int+str，
+# mixed-integer-float 是 int/float+str；三种都要按混合列处理。
+_MIXED_KINDS = {"mixed", "mixed-integer", "mixed-integer-float"}
+
+
+class ColumnTypeError(TypeError):
+    """列内混有数值与文本、无法直接比较时抛的可读错误。
+
+    原生报错是 "'<' not supported between instances of 'str' and 'float'"，不带列名，
+    读者只能去翻 traceback。这里把列名、样例值和处置办法写进消息，顶层再落成
+    finding.code = mixed_dtype_comparison，做到"报错可读、不静默跳过"。
+    """
+
+    def __init__(self, column: str, detail: str = "", samples: list | None = None) -> None:
+        self.column = column
+        self.samples = list(samples or [])
+        msg = f"列 {column!r} 同时含数值与文本，无法直接比较"
+        if detail:
+            msg += f"（{detail}）"
+        if self.samples:
+            msg += f"；样例：{self.samples[:3]}"
+        msg += "。处置：数值比较走 coerce_numeric()，文本比较走 astype(str)"
+        super().__init__(msg)
+
+
+def column_kind(series) -> str:
+    """返回 pandas 对列内取值的种类推断；推断失败返回 unknown，本身不抛。"""
+    try:
+        return pd.api.types.infer_dtype(series, skipna=True)
+    except Exception:  # noqa: BLE001 - 推断失败不该影响主流程
+        return "unknown"
+
+
+def is_mixed_column(series) -> bool:
+    """列里同时出现数值与文本时为 True；缺失值不参与判定。"""
+    return isinstance(series, pd.Series) and column_kind(series) in _MIXED_KINDS
+
+
+def _numeric_text(value) -> str:
+    """单元格归一成可解析的数值文本：去空白、全角数字转半角、去千分位逗号。"""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value != value:
+        return ""
+    text = str(value).strip()
+    text = text.translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+    text = text.replace("，", ",").replace("．", ".")
+    digits = text.replace(",", "").replace(".", "").replace("-", "").replace("+", "")
+    if "," in text and digits.isdigit():
+        text = text.replace(",", "")
+    return text
+
+
+def _is_blank_cell(value) -> bool:
+    """空白格（None/NaN/空串/"nan"/"None"）不算"被转成缺失"，它们本来就没有值。"""
+    if value is None:
+        return True
+    try:
+        if pd.isna(value):
+            return True
+    except (TypeError, ValueError):
+        pass
+    return str(value).strip().lower() in {"", "nan", "none", "null", "nat"}
+
+
+def coerce_numeric(series, column: str = "", *, context: str = "") -> tuple[pd.Series, int]:
+    """把可能混杂 数值/文本/空值 的列转成 float64，并回报"有值但不是数字"的格数。
+
+    混合列先按文本归一（全角数字、千分位逗号、首尾空白）再转；仍不是数字、且原本
+    不是空白格的，计入 coerced。空白格不计——它们本来就没有值，不该算成类型问题。
+    计数由调用方写进报告，说明"这几格没参与统计"，绝不静默当 0。
+    """
+    s = series if isinstance(series, pd.Series) else pd.Series(series)
+    if is_mixed_column(s):
+        text = s.map(_numeric_text).replace({"": None})
+        numeric = pd.to_numeric(text, errors="coerce")
+    else:
+        numeric = pd.to_numeric(s, errors="coerce")
+    coerced = 0
+    try:
+        for raw, num in zip(s.to_list(), numeric.to_list()):
+            if pd.isna(num) and not _is_blank_cell(raw):
+                coerced += 1
+    except Exception:  # noqa: BLE001 - 统计失败只影响计数，不影响数值列本身
+        coerced = 0
+    return numeric.astype(float), coerced
+
+
+def text_series(series) -> pd.Series:
+    """把任意列归一成"纯文本、缺失为空串"的 Series。
+
+    pandas 3 的 str dtype 列里，缺失值经 astype(str) 仍是 NaN（float），
+    2.2 则会变成 "nan" 字符串。这类 NaN 混进 set()/sorted() 就会抛
+    TypeError: '<' not supported between instances of 'float' and 'str'。
+    统计"单位串有哪些""某列是否全空"之前必须先过这一层。
+    """
+    s = series if isinstance(series, pd.Series) else pd.Series(series)
+
+    def _one(value) -> str:
+        if value is None:
+            return ""
+        try:
+            if pd.isna(value):
+                return ""
+        except (TypeError, ValueError):
+            pass
+        return str(value).strip()
+
+    return s.map(_one)
+
+
+def as_number(value, *, field: str, where: str, allow_none: bool = True) -> float | None:
+    """规则文件里的数值字段统一转 float。
+
+    YAML 里写成 "0.5"（带引号）时，字符串与 float 直接比较会抛
+    TypeError: '<' not supported between instances of 'float' and 'str'。
+    这里转不动就抛带分析物名与字段名的 ValueError，读者一眼知道该改哪一行。
+    """
+    if value is None:
+        if allow_none:
+            return None
+        raise ValueError(f"规则 {where}.{field} 不能为空")
+    if isinstance(value, bool):
+        raise ValueError(f"规则 {where}.{field} 期望数值，实际是布尔值 {value!r}")
+    try:
+        return float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"规则 {where}.{field} 期望数值，实际是 {type(value).__name__}: {value!r}"
+        ) from exc
+
+
+def sort_by_keys(df: pd.DataFrame, keys: list[str], ascending: bool | list[bool] = True) -> pd.DataFrame:
+    """按 keys 排序，键列先按 dtype 分支处理，避免混合列排序抛 TypeError。
+
+    数值 / 布尔 / 时间列保持原样（缺失走 na_position），其余一律先转文本再比较：
+    同一列里 float 与 str 混着时，排序内部的比较会抛
+    "'<' not supported between instances of 'str' and 'float'"。
+    """
+    keys = [k for k in keys if k in df.columns]
+    if not keys or df.empty:
+        return df
+    order_frame = pd.DataFrame({"__pos__": range(len(df))})
+    for k in keys:
+        col = df[k]
+        if (
+            pd.api.types.is_numeric_dtype(col)
+            or pd.api.types.is_bool_dtype(col)
+            or pd.api.types.is_datetime64_any_dtype(col)
+        ):
+            order_frame[k] = col.reset_index(drop=True)
+        else:
+            order_frame[k] = col.map(
+                lambda v: "" if v is None or (isinstance(v, float) and v != v) else str(v)
+            ).reset_index(drop=True)
+    ordered = order_frame.sort_values(keys, ascending=ascending, kind="mergesort")
+    return df.iloc[ordered["__pos__"].to_list()]
+
 
 def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -114,7 +272,7 @@ def build_input_inventory(frame: pd.DataFrame, extraction: dict, value_col: str 
     headers = [str(c) for c in frame.columns]
     columns = []
     for col in frame.columns:
-        series = frame[col].astype(str).str.strip()
+        series = text_series(frame[col])
         tokens: dict[str, int] = {}
         for raw in series:
             if raw in ("", "nan", "None"):
@@ -133,7 +291,9 @@ def build_input_inventory(frame: pd.DataFrame, extraction: dict, value_col: str 
         }
         columns.append(entry)
     unit_col = next((c for c in frame.columns if str(c).lower() in {"unit_raw", "unit", "units"}), None)
-    units = sorted({v for v in frame[unit_col].astype(str).str.strip().unique() if v and v != "nan"}) if unit_col else []
+    # pandas 3 的 str 列里，缺测单元格是 NaN（float）而不是 "nan"，
+    # 直接 sorted() 会拿 float 和 str 比大小 -> TypeError。先过 text_series。
+    units = sorted({v for v in text_series(frame[unit_col]).unique() if v and v != "nan"}) if unit_col else []
     return {
         "headers": headers,
         "header_count": len(headers),
@@ -184,6 +344,8 @@ def reconcile_quality_report(input_dir: Path, case: dict, clean_out: pd.DataFram
     对不上的逐条列出，不静默。
     """
     claims: list[dict] = []
+    # 混合列（数值+文本）里被 coerce 成缺失的格数，按列累计；>0 时写进返回值
+    mixed_dtype_coerced: dict[str, int] = {}
     md_path = input_dir / "quality_report.md"
     if md_path.exists():
         for line in md_path.read_text(encoding="utf-8").splitlines():
@@ -201,7 +363,11 @@ def reconcile_quality_report(input_dir: Path, case: dict, clean_out: pd.DataFram
         grp = clean_out[clean_out["analyte_norm"].astype(str).str.upper() == analyte.upper()]
         if grp.empty:
             return None
-        numeric = pd.to_numeric(grp["value"], errors="coerce")
+        # value 列在这里可能已经是数值文本（clean_out 写过 value_display 之后），
+        # 也可能被调用方塞进字符串；统一走 coerce_numeric，混合列不静默当 0。
+        numeric, coerced = coerce_numeric(grp["value"], "value", context="reconcile_quality_report")
+        if coerced:
+            mixed_dtype_coerced["value"] = mixed_dtype_coerced.get("value", 0) + coerced
         level = grp["missing_level"].fillna("").replace("", "observed")
         table = {
             "rows": float(len(grp)),
@@ -240,7 +406,7 @@ def reconcile_quality_report(input_dir: Path, case: dict, clean_out: pd.DataFram
         rows.append(rec)
         if not match:
             mismatches.append(rec)
-    return {
+    result = {
         "claims_found": len(claims),
         "checked": len(rows),
         "mismatch_count": len(mismatches),
@@ -248,6 +414,10 @@ def reconcile_quality_report(input_dir: Path, case: dict, clean_out: pd.DataFram
         "mismatches": mismatches,
         "note": "声明值来自质量报告，computed 来自清洗表；不一致不代表清洗错，但必须逐条解释",
     }
+    # 为 0 时不写这个键：字段常驻会让每一次 result/qc 都多出一条无意义的漂移
+    if any(v for v in mixed_dtype_coerced.values()):
+        result["mixed_dtype_coerced"] = mixed_dtype_coerced
+    return result
 
 
 def sha256_of(path: Path) -> str:
@@ -325,9 +495,11 @@ def detect_outliers(
     因为"改值"和"删值"都是把判断强加给读者，输入不可信时不该做。
     """
     cfg = rules.get("outlier_detection", {}) or {}
-    iqr_k = float(cfg.get("iqr_k", 3.0))
-    mad_z = float(cfg.get("mad_z_threshold", 3.5))
-    min_n = int(cfg.get("min_group_size", 8))
+    # 规则文件里的数值字段统一走 as_number：YAML 写成 "3.0"（带引号）时，
+    # float("3.0") 能转，但直接写 float 比较会在别处漏；这里先统一，缺值给默认。
+    iqr_k = as_number(cfg.get("iqr_k", 3.0), field="iqr_k", where="outlier_detection")
+    mad_z = as_number(cfg.get("mad_z_threshold", 3.5), field="mad_z_threshold", where="outlier_detection")
+    min_n = int(as_number(cfg.get("min_group_size", 8), field="min_group_size", where="outlier_detection"))
     default_action = "retain" if force_retain else str(cfg.get("action", "retain"))
     allowed = set(cfg.get("actions_allowed") or ["retain", "cap", "exclude"])
     if default_action not in allowed:
@@ -345,7 +517,8 @@ def detect_outliers(
     work = df.copy().reset_index(drop=True)
     has_batch = "batch" in work.columns and work["batch"].astype(str).str.strip().ne("").any()
     keys = ["analyte_norm"] + (["batch"] if has_batch else [])
-    numeric = pd.to_numeric(work["value"], errors="coerce")
+    numeric, mixed_coerced = coerce_numeric(work["value"], "value", context="detect_outliers")
+    mixed_dtype_coerced = {"value": mixed_coerced} if mixed_coerced else {}
     level = work.get("missing_level", pd.Series(["unknown"] * len(work))).astype(str)
 
     for key, idx in work.groupby(keys, dropna=False).groups.items():
@@ -361,31 +534,45 @@ def detect_outliers(
         lo_iqr, hi_iqr = q1 - iqr_k * iqr, q3 + iqr_k * iqr
         cfg_a = cfg_analytes.get(key[0] if isinstance(key, tuple) else key, {}) or {}
         vr = cfg_a.get("valid_range") or [None, None]
+        # valid_range 可能来自 YAML 的带引号数值（"0.0"）：统一转 float，
+        # 让 "v < '0.0'" 这类 float/str 比较在入口就被挡成可读的规则错误。
+        where = f"analytes.{(key[0] if isinstance(key, tuple) else key)}"
+        vr_lo = as_number(vr[0] if len(vr) > 0 else None, field="valid_range[0]", where=where)
+        vr_hi = as_number(vr[1] if len(vr) > 1 else None, field="valid_range[1]", where=where)
         hits: list[dict] = []
         for i in obs_idx:
             v = float(numeric.iloc[i])
             reasons = []
-            if (vr[0] is not None and v < float(vr[0])) or (vr[1] is not None and v > float(vr[1])):
-                acts[i] = "retain_range_violation"
-                counts["retain_range_violation"] += 1
-                hits.append({"row_index": int(work["row_index"].iloc[i]) if "row_index" in work else i, "value": v, "reason": "invalid_range"})
-                continue
-            if iqr > 0 and (v < lo_iqr or v > hi_iqr):
-                reasons.append(f"iqr_k{iqr_k:g}")
-            if mad > 0:
-                rz = 0.6745 * (v - med) / mad
-                if abs(rz) > mad_z:
-                    reasons.append(f"mad_z{abs(rz):.2f}")
+            try:
+                if (vr_lo is not None and v < vr_lo) or (vr_hi is not None and v > vr_hi):
+                    acts[i] = "retain_range_violation"
+                    counts["retain_range_violation"] += 1
+                    hits.append({"row_index": int(work["row_index"].iloc[i]) if "row_index" in work else i, "value": v, "reason": "invalid_range"})
+                    continue
+                if iqr > 0 and (v < lo_iqr or v > hi_iqr):
+                    reasons.append(f"iqr_k{iqr_k:g}")
+                if mad > 0:
+                    rz = 0.6745 * (v - med) / mad
+                    if abs(rz) > mad_z:
+                        reasons.append(f"mad_z{abs(rz):.2f}")
+            except TypeError as exc:
+                # 走到这里说明数值列里混进了不可比较的对象（不是 NaN，也不是数字）。
+                # 不允许静默跳过：带上列名、行号和该格原值抛可读错误。
+                raise ColumnTypeError(
+                    "value",
+                    detail=f"detect_outliers 第 {i} 行比较失败: {exc}",
+                    samples=[work["value"].iloc[i], v],
+                ) from exc
             if not reasons:
                 continue
             act = default_action
             if act == "cap":
                 lo = lo_iqr if iqr > 0 else v
                 hi = hi_iqr if iqr > 0 else v
-                if vr[0] is not None:
-                    lo = max(lo, float(vr[0]))
-                if vr[1] is not None:
-                    hi = min(hi, float(vr[1]))
+                if vr_lo is not None:
+                    lo = max(lo, vr_lo)
+                if vr_hi is not None:
+                    hi = min(hi, vr_hi)
                 capped = min(max(v, lo), hi)
                 numeric.iloc[i] = capped
                 acts[i] = "cap"
@@ -421,7 +608,15 @@ def detect_outliers(
         work["value"] = numeric
     work["outlier_action"] = acts
     flagged = counts["retain"] + counts["cap"] + counts["exclude"] + counts["retain_range_violation"]
-    return work, {"groups": groups, "counts": counts, "flagged": flagged}
+    detail = {
+        "groups": groups,
+        "counts": counts,
+        "flagged": flagged,
+    }
+    # 只有在真的有格被转成缺失时才带这个键；为 0 不写，避免下游报告无谓漂移
+    if mixed_dtype_coerced:
+        detail["mixed_dtype_coerced"] = mixed_dtype_coerced
+    return work, detail
 
 
 WORK_ORDER_PATTERNS = [
@@ -1041,6 +1236,11 @@ def run(
                 # 范围校验
                 if value_out is not None:
                     lo, hi = cfg.get("valid_range", [None, None])
+                    # YAML 写成 "0.0" 时 lo/hi 是字符串，直接比较会抛
+                    # TypeError: '<' not supported between instances of 'float' and 'str'；
+                    # 统一转 float，转不动就报"哪个分析物、哪个字段"。
+                    lo = as_number(lo, field="valid_range[0]", where=f"analytes.{analyte_norm}")
+                    hi = as_number(hi, field="valid_range[1]", where=f"analytes.{analyte_norm}")
                     if (lo is not None and value_out < lo) or (hi is not None and value_out > hi):
                         flags.append("invalid_range")
                         status = "invalid_range"
@@ -1199,7 +1399,7 @@ def run(
         ascending.append(True)
         sort_cols.append("row_index")
         ascending.append(True)
-        clean = clean.sort_values(sort_cols, ascending=ascending, kind="mergesort")
+        clean = sort_by_keys(clean, sort_cols, ascending)
 
         dup_groups: list[dict] = []
         # 去重键必须带批次：同一样品同一指标在不同批次里各出现一次是正常记录，
@@ -1373,7 +1573,7 @@ def run(
                 c
                 for c in ["batch", "matrix", "site", "lab"]
                 if c in clean.columns
-                and clean[c].astype(str).str.strip().replace({"nan": "", "None": ""}).eq("").all()
+                and text_series(clean[c]).replace({"nan": "", "None": ""}).eq("").all()
             ]
             if drop_cands:
                 clean = clean.drop(columns=drop_cands)
@@ -1383,7 +1583,7 @@ def run(
             clean = clean.rename(columns={"value_stat_lower": "value_stat_lower_derived_for_summary_only"})
             cols.append("value_stat_lower_derived_for_summary_only")
         extra = [c for c in ["batch", "matrix", "site", "lab"] if c in clean.columns]
-        ordered = clean.sort_values(rules["output"]["sort_keys"], kind="mergesort").reset_index(drop=True)
+        ordered = sort_by_keys(clean, rules["output"]["sort_keys"]).reset_index(drop=True)
 
         # ---------- 10b. 异常判定（物理量程 + 分布诊断），在写盘前完成 ----------
         ordered, outliers = detect_outliers(
@@ -1569,6 +1769,9 @@ def run(
             "similar_rows_kept_by_batch": int(similar_diff_batch),
             "report_vs_clean": reconciliation,
         }
+        # 混合类型计数只在 >0 时进 qc_report：正常输入不产生这个键，报告不漂移
+        if outliers.get("mixed_dtype_coerced"):
+            qc_report["outliers"]["mixed_dtype_coerced"] = outliers["mixed_dtype_coerced"]
         qc_path = output_dir / "qc_report.json"
         qc_path.write_text(json.dumps(qc_report, ensure_ascii=False, indent=2), encoding="utf-8")
         log.add("write_qc_report", "ok", {"path": str(qc_path)})
@@ -1617,6 +1820,14 @@ def run(
                 f"outliers_flagged:{outliers['flagged']}"
                 f"(retain={oc.get('retain', 0)},cap={oc.get('cap', 0)},"
                 f"exclude={oc.get('exclude', 0)},range={oc.get('retain_range_violation', 0)})"
+            )
+        # 混合列被转成缺失的格数进顶层 flags：读者不必翻到 qc_report 深处才知道
+        _mixed = dict(outliers.get("mixed_dtype_coerced", {}) or {})
+        for _col, _n in (reconciliation.get("mixed_dtype_coerced", {}) or {}).items():
+            _mixed[_col] = _mixed.get(_col, 0) + int(_n)
+        if any(v for v in _mixed.values()):
+            result_flags.append(
+                "mixed_dtype_coerced:" + ",".join(f"{k}={v}" for k, v in sorted(_mixed.items()) if v)
             )
         if work_order_info.get("emit_stat_lower"):
             result_flags.append("stat_lower_requested_by_work_order")
@@ -1739,19 +1950,24 @@ def run(
         result.setdefault("outputs", {})
         result["rows"] = {"input_rows": 0, "output_rows": 0, "dropped_rows": 0}
         result["columns"] = []
+        is_mixed_dtype = isinstance(exc, ColumnTypeError)
         result["findings"] = [
             {
-                "code": "pipeline_failed",
-                "message": f"{type(exc).__name__}: {exc}",
+                "code": "mixed_dtype_comparison" if is_mixed_dtype else "pipeline_failed",
+                "message": str(exc) if is_mixed_dtype else f"{type(exc).__name__}: {exc}",
                 "affected_rows": None,
                 "evidence": "run.jsonl#pipeline_error",
             }
         ]
         result["missing_level_counts"] = {}
-        result["uncertainties"] = ["流程中断，本案例无可用清洗结果，需按 run.jsonl 定位后重跑"]
+        result["uncertainties"] = (
+            ["该列同时含数值与文本，比较已中止；请按 errors[0] 定位具体行，或在输入侧统一该列类型"]
+            if is_mixed_dtype
+            else ["流程中断，本案例无可用清洗结果，需按 run.jsonl 定位后重跑"]
+        )
         # 失败报告也要 12 字段齐：评审看的是"有没有产物"，不是"失败得漂不漂亮"
         result.setdefault("extraction", {"path": "none", "tool": "", "rows": 0, "cols": 0, "blocked": True})
-        result.setdefault("flags", ["pipeline_failed"])
+        result.setdefault("flags", ["mixed_dtype_comparison" if is_mixed_dtype else "pipeline_failed"])
         result.setdefault("errors_detail", {"trace": traceback.format_exc(limit=20).splitlines()})
         result["schema_declared"] = [
             "case_id",
@@ -1847,6 +2063,9 @@ def main() -> int:
         out = Path(args.output_dir)
         out.mkdir(parents=True, exist_ok=True)
         tb = traceback.format_exc(limit=20).splitlines()
+        # 混合列比较失败要单独给码：评审看到 mixed_dtype_comparison 就知道
+        # 是"某一列里数值和文本混着"，而不是笼统的"管线炸了"。
+        is_mixed_dtype = isinstance(exc, ColumnTypeError)
         minimal = {
             "case_id": Path(args.input_dir).name or "unknown",
             "status": "fail",
@@ -1856,8 +2075,8 @@ def main() -> int:
             "columns": [],
             "findings": [
                 {
-                    "code": "uncaught_exception",
-                    "message": f"{type(exc).__name__}: {exc}",
+                    "code": "mixed_dtype_comparison" if is_mixed_dtype else "uncaught_exception",
+                    "message": str(exc) if is_mixed_dtype else f"{type(exc).__name__}: {exc}",
                     "affected_rows": None,
                     "evidence": "result.json#errors",
                 }

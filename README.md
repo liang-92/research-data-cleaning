@@ -7,8 +7,12 @@
 Python 3.10+，两个依赖：
 
 ```
-pip install pandas pyyaml
+pip install "pandas>=2.2,<4" "pyyaml>=6.0"
 ```
+
+pandas 不锁主版本：2.2.3 与 3.1.2 各跑过一遍全量自测（命令与输出见 `selftest/fault_report.json`
+与仓库证据目录）。3.x 的 `str` dtype 会把缺失值保留成 NaN 而不是 `"nan"`，本包所有
+"把列当文本统计/排序"的地方统一走 `text_series()`，不再让 float 与 str 直接比较。
 
 无其他运行时依赖（不需要 numpy/scipy，异常判据用纯 pandas 实现）。
 
@@ -52,7 +56,7 @@ python selftest/fault_injection.py      # 7 个异常场景
 python selftest/baseline_compare.py     # 与 naive 基线对比
 ```
 
-当前结果：自测 9/9 通过、异常场景 7/7 通过、值正确率 1.0、缺失分级正确率 1.0。
+当前结果：自测 9/9 通过、异常场景 10/10 通过、值正确率 1.0、缺失分级正确率 1.0。
 详见 `selftest/test_report.json`、`selftest/fault_report.json`、`selftest/gain_report.json`。
 
 ## 目录

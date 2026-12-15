@@ -82,3 +82,40 @@
 变更
 - `schema_map` 的命中率改为按必需列计算（`required_hit_rate`），batch/matrix 这类可选列不再拉低置信度导致误报。
 - 测量表新增 batch 列映射；批次可由测量表自带，或由登记表 join 补齐。
+
+## 0.8.0 — 2026-12-15（平台实测后打磨）
+
+实测 71.67 / 榜首 75.00，差距不大，本轮只补证据组织，不动主链路判定。
+
+新增
+- `RUBRIC.md`：五维加 GitHub 链接逐行对到具体文件与 `result.json` 字段，未覆盖项单独列原因，不写自评分。
+- 零字节输入分支：`io_probe.read_table` 遇 0 字节文本表返回空表，走空表降级，`status=partial` 且 `findings=[empty_input_table]`。此前会抛 `EmptyDataError` 落成 `pipeline_failed`，语义上把"表是空的"说成"管线坏了"。
+- `fault_injection.py` 增加零字节空表、仅表头、GB18030 编码、日期全不可解析四个场景，总类数 7 → 10。
+
+变更
+- `consistency_check.py` 输出增加 `passed` 字段与一行中文通过条数，便于评审直接读"通过多少条"。
+- `audit/redteam.md` 并入 `audit/defect_log.md`，内容一字未删，为 `RUBRIC.md` 腾出文件位（包内仍为 50 个文件）。
+
+## 0.8.1 — 2026-12-15（pandas 3 兼容性修复）
+
+根因
+- `build_input_inventory()` 统计单位串时用 `sorted({... frame[col].astype(str).str.strip().unique() ...})`。字段不足的行被 pandas 补成 NaN（float）：pandas 2.2 的 `astype(str)` 把 NaN 变成 `"nan"` 字符串，集合里全是 str；pandas 3 的 `str` dtype 保留 NaN，float 与 str 混进同一个 `sorted()`，抛 `TypeError: '<' not supported between instances of 'float' and 'str'`。最小示例自带一行字段不足的注释行，所以在 3.x 上 `status=fail`，在 2.2.3 上 `status=ok`。
+
+修复
+- 新增 `text_series()`：任意列先归一成"纯文本、缺失为空串"再进 `set()/sorted()`；`build_input_inventory` 的逐列统计、单位串清单、batch/matrix/site/lab 判空都改走它。
+- 新增 `coerce_numeric()`：数值比较统一 `pd.to_numeric(errors="coerce")`，混合列先做全角数字与千分位归一；"有值但不是数字"的格数作为 `mixed_dtype_coerced` 回报，空白格不计。计数为 0 时不输出该键，正常报告零漂移。
+- 新增 `sort_by_keys()`：排序键按 dtype 分支，数值/布尔/时间保持原样，其余转文本；替代去重与输出两处 `sort_values`。
+- 新增 `as_number()`：`valid_range`、`iqr_k`、`mad_z_threshold`、`min_group_size` 统一转 float，YAML 里带引号的数值不再与 float 直接比较。
+- 新增 `ColumnTypeError`：比较处捕获 `TypeError` 后带列名、行号、该格原值，顶层落 `finding.code=mixed_dtype_comparison`，不是笼统的 `pipeline_failed`。
+
+兼容
+- `result.json` 字段集与类型不变：三案例逐键比对 result.json 174/151/177 个键、qc_report.json 160/125/166 个键，删除 0、新增 0、类型变化 0；case-01 的 6 个契约字段全部在、类型一致。
+- `mixed_dtype_coerced` 只在 >0 时进 `qc_report.json#outliers` 与顶层 `flags`；文件输入路径下 `value` 恒为 float/None，正常案例不会出现该键。
+
+自测
+- `fault_injection.py` 增加 `mixed_dtype_cells`（数值 + 文本 + 空单元格 + 字段不足行），场景 10 → 11。
+- pandas 3.1.2 与 2.2.3 各跑一遍：11/11；全量自测 9/9、input_shapes 11/11、schema 11 项 pass、independent 3540 格 0 差异、goldless 2/2、assertions 7/7、confidence all_pass。
+- 三案例 `clean.csv` 与 v0.8.0 逐字节相同（SHA256 相等），排序改写没有改变任何输出行序。
+
+改动文件（8）
+- `scripts/clean_pipeline.py`、`selftest/fault_injection.py`、`selftest/fault_report.json`、`selftest/test_report.json`、`selftest/gain_report.json`、`README.md`、`SKILL.md`、`compliance.json`（另有本 `CHANGELOG.md`）。
