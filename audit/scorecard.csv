@@ -7,9 +7,9 @@ E5,实际效果,行数账目可闭合,5,4,行数账目 9 次闭合，真实案�
 E6,实际效果,报告数字与表回读一致,5,5,独立回读 clean.csv 重算 11 类 45 项，与 qc_report.json 逐项比对,scripts/consistency_check.py:45-200,"test_report.json → consistency 各次 rc=0 note={'checked':45,'failed':0}"
 E7,实际效果,输出契约合规,5,5,支持 fields 列表与 JSON Schema 子集两种写法，缺契约走默认 schema 并校验 schema_declared,"scripts/contract_guard.py:53,107",三例 contract rc=0 missing=0；fault no_contract 通过
 E8,实际效果,确定性可逐字节复跑,5,5,固定排序键、%.6g、固定种子、时间戳只进 run.jsonl,scripts/clean_pipeline.py:618；rules/rules.yaml:output,test_report.json 三例三次运行行序与数值一致
-G1,使用增益,值准确率相对基线提升,5,4,基线 0.378514→1.0（1188 键），已改以四项质量评分为主证据（1.83→4.75），键准确率降为辅助，扣 1,selftest/gain_report.json:aggregate,python selftest\baseline_compare.py → value_accuracy_skill=1.0 baseline=0.378514
-G2,使用增益,人工返工量下降,5,3,779 是「与金标准不一致的键数」（非行数），baseline 为本方所写 naive 实现，可复跑但非第三方，扣 2,selftest/gain_report.json:aggregate,同上 → manual_fix_rows_baseline=779 skill=0
-G3,使用增益,报告一致性从无到有,5,5,基线 report_consistency=not_available，本包 pass,selftest/gain_report.json:aggregate,同上 → report_consistency_skill=pass
+G1,使用增益,值准确率相对基线提升,5,4,基线 0.378514→1.0（1188 键），已改以四项质量评分为主证据（1.83→4.75），键准确率降为辅助，扣 1,gain_report.json:aggregate,python selftest\baseline_compare.py → value_accuracy_skill=1.0 baseline=0.378514
+G2,使用增益,人工返工量下降,5,3,779 是「与金标准不一致的键数」（非行数），baseline 为本方所写 naive 实现，可复跑但非第三方，扣 2,gain_report.json:aggregate,同上 → manual_fix_rows_baseline=779 skill=0
+G3,使用增益,报告一致性从无到有,5,5,基线 report_consistency=not_available，本包 pass,gain_report.json:aggregate,同上 → report_consistency_skill=pass
 G4,使用增益,规则外置降低换项目成本,5,4,11 指标判据全在 rules.yaml 且每条带 basis，换项目只换 yaml；但 yaml 结构需先理解，扣 1,rules/rules.yaml 全文；scripts/clean_pipeline.py 只读规则不内置常数,grep 脚本无硬编码阈值（除格式常量）
 G5,使用增益,上手成本,5,5,SKILL.md 首屏给出三行最小可执行路径（命令/参数/产物），上手成本已降到文档第一屏,README.md；USAGE.md,python scripts\clean_pipeline.py --input-dir examples\case-minimal\input --output-dir …
 I1,创新,缺失四级分治与可逆替代值,5,5,非检出值不写 value，只写 value_stat_lower=LOD/2，谁用谁显式取；唯一允许填补为 EC 批次中位数且 ≤10%,scripts/normalize.py:46-120；scripts/clean_pipeline.py:409；innovation.md:3-14,最小示例 <2 → below_lod 且 stat_lower=1

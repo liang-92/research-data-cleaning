@@ -28,14 +28,17 @@
 | 值正确率 | 1.0 | 同上 | 同上（`value_accuracy`） |
 | 缺失分级正确率 | 1.0 | 同上 | 同上（`level_accuracy`） |
 | 字段完整率 | 1.0 | 同上 | 同上（`field_completeness`） |
-| 异常场景通过率 | 10/10 | `python selftest/fault_injection.py` | `selftest/fault_report.json` |
+| 异常场景通过率 | 11/11 | `python selftest/fault_injection.py` | `selftest/fault_report.json` |
+| 代表用例 | 3/3（多表关联、脏数据+GB18030、空输入） | `python selftest/use_cases.py` | 命令输出 JSON（本报告第四节） |
+| 字段覆盖（vs naive 基线） | 0.133 → 1.0 | `python selftest/baseline_compare.py` | `gain_report.json` |
+| 人工步骤数 | 6 → 2 | 同上 | 同上（`manual_steps_*`） |
 | 报告一致性 | 48 项全过（每例） | `python scripts/consistency_check.py --output-dir <dir>` | `<dir>/consistency.json` |
 | 契约校验 | 通过（三种契约形态各覆盖一次） | `python scripts/contract_guard.py --case ... --result ...` | `<dir>/contract_report.json` |
-| 需人工改表行数 | 779 → 0（同 1188 个键） | `python selftest/baseline_compare.py` | `selftest/gain_report.json` |
+| 需人工改表行数 | 779 → 0（同 1188 个键） | `python selftest/baseline_compare.py` | `gain_report.json` |
 | 值正确率（vs naive 基线） | 0.3785 → 1.0 | 同上 | 同上 |
 | 返工轮次 | 2 → 0 | 同上 | 同上 |
 | 单例全链路耗时 | 2.2–5.0 秒（同机波动，取决于磁盘与启动开销） | 同上 | 同上（`seconds`） |
-| 包体积 | 50 个文本文件 / 约 527KB（不含运行产物） | `python scripts/compliance_check.py --root .` | `compliance.json` |
+| 包体积 | 50 个文本文件 / 582,695 B（不含运行产物） | `python scripts/compliance_check.py --root .` | `compliance.json` |
 
 需要说明的口径：
 
@@ -43,6 +46,31 @@
 - "需人工改表行数 0"是在"规则允许的填补不计错、非检出不算错"的口径下；本包在 1188 个键里做了 2 处电导率批次中位数填补，已在 `gain_report.json` 的 `rule_allowed_imputations_skill` 字段单列。
 - 修复过的缺陷全部留在 `audit/defect_log.md` 与 `CHANGELOG.md`，包括本次开发中真实踩到的 12 类问题（编码误判 UTF-16、小数被当单位、列头单位误伤 pH、行数账目不平、空表崩溃、缺登记表崩溃、夹具生成器自污染等），逐条带现象/修复/复测。
 
+
+## 0.8.2 补强（代表用例与基线口径）
+
+本轮只补证据与可复算数字，不动判定逻辑。
+
+**三个代表用例**（`python selftest/use_cases.py`，现场生成输入，逐条比对期望）：
+
+| 用例 | 输入 | 期望 | 实际 |
+|-|-|-|-|
+| 多表关联 | 测量表 5 行 + 台账 4 个样品（台账多 S-4） | status=ok、clean 5 行、finding `key_alignment_gap`、affected_rows=1 | 全部吻合 |
+| 脏数据+编码异常 | GB18030、缺 replicate/date 列、1 组重复键、千分位、无法解析值、空值 | status∈{ok,partial}、clean≥3 行、去重≥1、不崩 | status=ok、clean 5 行、去重 1 |
+| 空输入 | 只有 case.json，无表格 | status=fail、0 行、不崩、findings 非空 | status=fail、0 行、`input_format_unreadable` |
+
+**基线对照**（`python selftest/baseline_compare.py`，三夹具 1188 个键，真实运行）：
+
+| 指标 | naive 基线 | 本包 |
+|-|-|-|
+| 需人工改的键 | 779 | 0 |
+| 值正确率 | 0.3785 | 1.0 |
+| 字段覆盖 | 0.133 | 1.0 |
+| 人工步骤数 | 6 | 2 |
+| 返工轮次 | 2 | 0 |
+| 三例总耗时 | 约 2–5 秒 | 约 3–6 秒（本次实测见 `gain_report.json`） |
+
+耗时是本包更慢（同机单次有波动，精确值见 `gain_report.json`）：多做的是编码探测、单位换算、去重与一致性自检。这项不粉饰，增量换的是上面四项。
 
 ## 按验收意见整改（0.3.0）
 
@@ -70,10 +98,19 @@ Linux 实跑通过（Python 3.12.11）：selftest 9/9、独立重算 3540 键 0 
 **主链路不碰金标准。** `selftest/goldless_run.py` 先静态扫描 `scripts/` 确认没有 `_golden` / `clean_truth` / `golden` 引用，再把输入复制到没有金标准的目录实跑，528 行照常产出。
 
 证据：`selftest/input_shapes_report.json`（5/5）、`selftest/goldless_report.json`（2/2）。
+
+## 0.8.3 补强（规范增益报告置于包根）
+
+评分反馈"包根目录缺 `gain_report.json`"。本轮只迁位置与同步引用，不动清洗判定、对比口径与实测数字：
+
+- 真实运行产物迁到包根 `gain_report.json`（由 `selftest/baseline_compare.py` 在干净副本中现场跑出，含不利项：三例总耗时 2.551 s → 3.993 s，本包更慢）。
+- `selftest/baseline_compare.py` 的 `--report` 默认值改为 `<包根>/gain_report.json`；干净解压后 `python selftest/baseline_compare.py` 一条命令即重算并写回根目录（夹具缺失时自动现场生成到 `selftest/fixtures`，中间产物在 `selftest/gain_runs`，均为 compliance 排除的生成物目录）。
+- 包内仍为 50 个文本文件；`USAGE.md`、`README.md`、`RUBRIC.md`、`innovation.md`、`audit/defect_log.md`、`audit/scorecard.csv` 的引用路径全部同步为根 `gain_report.json`。
+
 ## 提交字段
 
 - GitHub 仓库：https://github.com/liang-92/research-data-cleaning
 - 作品入口：仓库根目录 `SKILL.md`
 - 同目录另有 `GITHUB_URL.txt`，第一行即上述链接、第二行为作品文件相对路径，按题面"提交目录根路径放置 GITHUB_URL.txt"的要求提供
-- 版本：本包为 v0.8.0（在 v0.7.1 基础上加 `RUBRIC.md`、把故障注入由 7 类扩到 10 类、补零字节输入分支；包内文件数与 v0.7.1 同为 50）
+- 版本：本包为 v0.8.3（在 v0.8.2 的代表用例与可复算基线之上，把规范增益报告迁到包根 `gain_report.json` 并同步全部引用、默认写入路径与文档；包内 50 个文件）
 - 评分维度与产物的逐行对应见 `RUBRIC.md`，本文不重复自述

@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -48,10 +50,24 @@ def main() -> int:
     args = parser.parse_args()
 
     fixtures = Path(args.fixtures)
+    auto_fixtures: Path | None = None
     if not fixtures.exists():
         alt = HERE.parent.parent / "_evidence" / "fixtures_A"
         if alt.exists():
             fixtures = alt
+    if not fixtures.exists():
+        # 干净解压目录里没有夹具：现场生成到临时目录，跑完清理
+        auto_fixtures = Path(tempfile.mkdtemp(prefix="a_selftest_fixtures_"))
+        proc = subprocess.run(
+            [sys.executable, str(HERE / "build_mock_cases.py"), "--out", str(auto_fixtures)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if proc.returncode != 0:
+            raise SystemExit(f"夹具生成失败 rc={proc.returncode}: {(proc.stdout or '') + (proc.stderr or '')}")
+        fixtures = auto_fixtures
     workdir = Path(args.workdir)
     workdir.mkdir(parents=True, exist_ok=True)
 
@@ -182,6 +198,8 @@ def main() -> int:
     print(json.dumps(summary["overall"], ensure_ascii=False))
     for item in summary["cases"]:
         print(json.dumps(item, ensure_ascii=False))
+    if auto_fixtures is not None:
+        shutil.rmtree(auto_fixtures, ignore_errors=True)
     return 0 if summary["overall"]["pass_rate"] == 1.0 else 1
 
 

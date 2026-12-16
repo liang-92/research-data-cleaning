@@ -24,8 +24,24 @@ HERE = Path(__file__).resolve().parent
 PKG = HERE.parent
 SCRIPTS = PKG / "scripts"
 BASE = HERE / "fixtures" / "case-01-normal" / "input"
+AUTO_FIXTURES: Path | None = None
 if not BASE.exists():
     BASE = HERE.parent.parent / "_evidence" / "fixtures_A" / "case-01-normal" / "input"
+if not BASE.exists():
+    # 干净解压目录里没有夹具：现场用 build_mock_cases.py 生成到临时目录，跑完清理
+    import tempfile
+
+    AUTO_FIXTURES = Path(tempfile.mkdtemp(prefix="a_fault_fixtures_"))
+    proc = subprocess.run(
+        [sys.executable, str(HERE / "build_mock_cases.py"), "--out", str(AUTO_FIXTURES)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    BASE = AUTO_FIXTURES / "case-01-normal" / "input"
+    if proc.returncode != 0 or not BASE.exists():
+        raise SystemExit(f"夹具生成失败 rc={proc.returncode}: {(proc.stdout or '') + (proc.stderr or '')}")
 
 
 def prepare(workdir: Path, name: str) -> Path:
@@ -431,6 +447,8 @@ def main() -> int:
     print(json.dumps({"passed": passed, "total": len(results), "pass_rate": report["pass_rate"]}, ensure_ascii=False))
     for item in results:
         print(json.dumps(item, ensure_ascii=False))
+    if AUTO_FIXTURES is not None:
+        shutil.rmtree(AUTO_FIXTURES, ignore_errors=True)
     return 0 if report["all_passed"] else 1
 
 

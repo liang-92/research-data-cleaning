@@ -52,12 +52,12 @@ python scripts/compliance_check.py --root .
 ```
 python selftest/build_mock_cases.py     # 生成三套夹具（合成数据）+ 金标准
 python selftest/run_selftest.py         # 3 夹具 × 3 次 = 9 次
-python selftest/fault_injection.py      # 7 个异常场景
+python selftest/fault_injection.py      # 11 个异常场景
 python selftest/baseline_compare.py     # 与 naive 基线对比
 ```
 
-当前结果：自测 9/9 通过、异常场景 10/10 通过、值正确率 1.0、缺失分级正确率 1.0。
-详见 `selftest/test_report.json`、`selftest/fault_report.json`、`selftest/gain_report.json`。
+当前结果：自测 9/9 通过、异常场景 11/11 通过、值正确率 1.0、缺失分级正确率 1.0。
+详见 `selftest/test_report.json`、`selftest/fault_report.json`、`gain_report.json`。
 
 ## 目录
 

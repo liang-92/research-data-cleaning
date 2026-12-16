@@ -8,7 +8,11 @@
 - 主键写法差异在"比较阶段"统一归一化，避免用编号格式差异掩盖数值层面的真实差距。
 
 用法：
-    python baseline_compare.py --fixtures <目录> --workdir <目录> [--report gain_report.json]
+    python selftest/baseline_compare.py
+    python baseline_compare.py --fixtures <目录> --workdir <目录> [--report <包根>/gain_report.json]
+
+`--report` 默认写包根目录的 gain_report.json（规范增益报告位置）；夹具目录缺省或不存在时
+自动调用 selftest/build_mock_cases.py 现场生成。
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ import time
 from pathlib import Path
 
 import pandas as pd
+import yaml
 
 HERE = Path(__file__).resolve().parent
 PKG = HERE.parent
@@ -141,20 +146,71 @@ def score_against_golden(rows: pd.DataFrame, golden: pd.DataFrame, value_col: st
 ABS_FLOOR = 1e-9
 
 
+def probe_fixture_builder() -> Path:
+    return HERE / "build_mock_cases.py"
+
+
+def ensure_fixtures(fixtures: Path) -> Path:
+    """夹具不存在时现场生成，保证“给命令就能复算”，不依赖任何外部残留目录。"""
+    if (fixtures / CASES[0] / "input").exists():
+        return fixtures
+    builder = probe_fixture_builder()
+    if not builder.exists():
+        raise SystemExit(f"夹具目录不存在且找不到生成器：{builder}")
+    fixtures.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(
+        [sys.executable, str(builder), "--out", str(fixtures)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if proc.returncode != 0 or not (fixtures / CASES[0] / "input").exists():
+        raise SystemExit(f"夹具生成失败：rc={proc.returncode} {proc.stdout[-400:]} {proc.stderr[-400:]}")
+    return fixtures
+
+
+def field_coverage(output_csv: Path, required: list[str]) -> dict:
+    """字段覆盖：输出表实际拥有的契约列数 / 契约列数。"""
+    have = set()
+    if output_csv.exists() and output_csv.stat().st_size > 0:
+        header = output_csv.read_text(encoding="utf-8", errors="replace").splitlines()[0]
+        have = {c.strip() for c in header.split(",")}
+    missing = [c for c in required if c not in have]
+    return {
+        "required_columns": len(required),
+        "covered_columns": len(required) - len(missing),
+        "coverage": round((len(required) - len(missing)) / len(required), 6) if required else 1.0,
+        "missing": missing,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="基线与 Skill 对比")
     parser.add_argument("--fixtures", default=str(HERE / "fixtures"))
     parser.add_argument("--workdir", default=str(HERE / "gain_runs"))
-    parser.add_argument("--report", default=str(HERE / "gain_report.json"))
+    parser.add_argument("--report", default=str(PKG / "gain_report.json"))
     args = parser.parse_args()
 
     fixtures = Path(args.fixtures)
-    if not fixtures.exists():
-        alt = HERE.parent.parent / "_evidence" / "fixtures_A"
-        if alt.exists():
-            fixtures = alt
+    fixtures = ensure_fixtures(fixtures)
     workdir = Path(args.workdir)
     workdir.mkdir(parents=True, exist_ok=True)
+
+    rules = yaml.safe_load((PKG / "rules" / "rules.yaml").read_text(encoding="utf-8"))
+    required_columns = list(rules["output"]["clean_columns"])
+
+    MANUAL_STEPS = {
+        "baseline": [
+            "打开表格并猜编码/分隔符",
+            "手工对齐样品号与指标别名",
+            "手工统一单位并换算",
+            "手工去重与挑选保留行",
+            "手工补缺失/标检出限",
+            "手工写结果说明",
+        ],
+        "skill": ["跑管线", "读 result.json 与 qc_report.json"],
+    }
 
     per_case = []
     for case in CASES:
@@ -204,6 +260,9 @@ def main() -> int:
                     "rc": base_rc,
                     "seconds": base_sec,
                     "rework_rounds": 2,
+                    "manual_steps": len(MANUAL_STEPS["baseline"]),
+                    "field_coverage": field_coverage(base_csv, required_columns),
+                    "error_rows_identified": base_score["wrong_rows"],
                     "report_generated": False,
                     "consistency_check": "not_available",
                     "outputs": [str(base_csv.relative_to(workdir))],
@@ -213,6 +272,9 @@ def main() -> int:
                     "rc": skill_rc,
                     "seconds": skill_sec,
                     "rework_rounds": 0,
+                    "manual_steps": len(MANUAL_STEPS["skill"]),
+                    "field_coverage": field_coverage(skill_out / "clean.csv", required_columns),
+                    "error_rows_identified": skill_score["wrong_rows"],
                     "report_generated": True,
                     "consistency_check": "pass" if cons_rc == 0 else "fail",
                     "contract_check": "pass" if guard_rc == 0 else "fail",
@@ -254,6 +316,17 @@ def main() -> int:
         else None,
         "rework_rounds_baseline": 2,
         "rework_rounds_skill": 0,
+        "manual_steps_baseline": len(MANUAL_STEPS["baseline"]),
+        "manual_steps_skill": len(MANUAL_STEPS["skill"]),
+        "manual_steps_reduced": len(MANUAL_STEPS["baseline"]) - len(MANUAL_STEPS["skill"]),
+        "field_coverage_baseline": round(
+            sum(c["baseline"]["field_coverage"]["coverage"] for c in per_case) / len(per_case), 6
+        ),
+        "field_coverage_skill": round(
+            sum(c["skill"]["field_coverage"]["coverage"] for c in per_case) / len(per_case), 6
+        ),
+        "seconds_baseline_total": round(sum(c["baseline"]["seconds"] for c in per_case), 3),
+        "seconds_skill_total": round(sum(c["skill"]["seconds"] for c in per_case), 3),
         "report_consistency_baseline": "not_available",
         "report_consistency_skill": "pass"
         if all(c["skill"]["consistency_check"] == "pass" for c in per_case)

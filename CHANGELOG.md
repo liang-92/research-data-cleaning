@@ -109,7 +109,7 @@
 - 新增 `ColumnTypeError`：比较处捕获 `TypeError` 后带列名、行号、该格原值，顶层落 `finding.code=mixed_dtype_comparison`，不是笼统的 `pipeline_failed`。
 
 兼容
-- `result.json` 字段集与类型不变：三案例逐键比对 result.json 174/151/177 个键、qc_report.json 160/125/166 个键，删除 0、新增 0、类型变化 0；case-01 的 6 个契约字段全部在、类型一致。
+- `result.json` 字段集与类型不变：三案例逐键比对（全递归键集合），result.json 220/197/223 个键、qc_report.json 198/165/204 个键，旧键集合与新键集合完全相同，删除 0、新增 0、类型变化 0；case-01 的 6 个契约字段全部在、类型一致。
 - `mixed_dtype_coerced` 只在 >0 时进 `qc_report.json#outliers` 与顶层 `flags`；文件输入路径下 `value` 恒为 float/None，正常案例不会出现该键。
 
 自测
@@ -118,4 +118,40 @@
 - 三案例 `clean.csv` 与 v0.8.0 逐字节相同（SHA256 相等），排序改写没有改变任何输出行序。
 
 改动文件（8）
-- `scripts/clean_pipeline.py`、`selftest/fault_injection.py`、`selftest/fault_report.json`、`selftest/test_report.json`、`selftest/gain_report.json`、`README.md`、`SKILL.md`、`compliance.json`（另有本 `CHANGELOG.md`）。
+- `scripts/clean_pipeline.py`、`selftest/fault_injection.py`、`selftest/fault_report.json`、`selftest/test_report.json`、`gain_report.json`、`README.md`、`SKILL.md`、`compliance.json`（另有本 `CHANGELOG.md`）。
+## 0.8.2 — 2026-12-16（代表用例与基线口径补强）
+
+背景：评分反馈"只有最小双表用例、没有可复算的 baseline 增益数字"。本轮只补证据，不动清洗判定。
+
+改动文件（相对 v0.8.1，共 10 个）：`CHANGELOG.md`、`SUBMISSION.md`、`USAGE.md`、`audit/defect_log.md`、`selftest/baseline_compare.py`、`selftest/fault_injection.py`、`selftest/run_selftest.py`、`gain_report.json`、`selftest/test_report.json`、`compliance.json`；新增 `selftest/use_cases.py`，删除 `audit/audit_rounds.md`（正文并入 defect_log.md）。
+
+新增
+- `selftest/use_cases.py`：现场生成三个代表用例并逐条比对期望——多表关联（测量 5 行 + 台账多一个样品，期望 `key_alignment_gap`，affected_rows=1）、脏数据+GB18030 编码（缺列、重复键、千分位、无法解析、空值）、空输入（只有 case.json）。输出 JSON 含输入、期望、实际、通过与否。
+- 基线指标扩到六项：`field_coverage`（契约列覆盖率）、`error_rows_identified`、`seconds`、`manual_steps`、`rework_rounds`、`wrong_rows`。`baseline_compare.py` 在夹具缺失时自动调用 `build_mock_cases.py` 现场生成，命令即可复算。
+
+变更
+- `audit/audit_rounds.md` 正文并入 `audit/defect_log.md`（内容一字未删），为 `use_cases.py` 腾出文件位，包内仍为 50 个文件。
+- `selftest/fault_injection.py` 与 `selftest/run_selftest.py` 在夹具目录不存在时用 `build_mock_cases.py` 现场生成到临时目录（跑完清理），干净解压目录不再依赖外部 `_evidence`：前者 11/11、后者 9/9 均可直接复现。
+- `USAGE.md` 新增"干净解压后先跑这两条"与三条复算命令，章节重编号；`SUBMISSION.md` 增 0.8.2 节，补用例表与基线表，异常场景数改 11/11。
+
+实测（本机真实运行）
+- `selftest/use_cases.py`：3/3，多表 ok/5 行/`key_alignment_gap`、脏数据 ok/5 行/去重 1、空输入 fail/0 行。
+- `selftest/baseline_compare.py`：1188 键，人工改键 779 → 0；值正确率 0.3785 → 1.0；字段覆盖 0.133 → 1.0；人工步骤 6 → 2；返工 2 → 0；三例总耗时约 2–5 s → 3–6 s（同机单次、逐次有波动，精确值见 `gain_report.json` 的 `seconds_*` 字段；本包更慢，换的是覆盖与自检）。
+- `selftest/fault_injection.py` 11/11；`selftest/run_selftest.py` 9/9。
+
+## 0.8.3 — 2026-12-16（规范增益报告：根目录 gain_report.json）
+
+背景：第二轮评分反馈包根目录缺规范 `gain_report.json`（"使用增益"与"增益报告/效率与轮次"计分项）。本轮只迁位置、同步引用与版本号，不动清洗判定、对比口径与任何实测数字。
+
+变更
+- 将真实运行产物 `selftest/gain_report.json` 迁到包根 `gain_report.json`（`baseline_compare.py` 在干净副本中的真实输出，秒数等不利项原样保留，不手改数字）。
+- `selftest/baseline_compare.py` 的 `--report` 默认值从 `selftest/gain_report.json` 改为 `<包根>/gain_report.json`，文档字符串同步；干净解压后直接跑 `python selftest/baseline_compare.py` 即写根目录规范报告，夹具缺失时仍自动调用 `build_mock_cases.py` 现场生成。
+- 同步路径引用：`README.md`、`USAGE.md`、`RUBRIC.md`、`SUBMISSION.md`、`innovation.md`、`audit/defect_log.md`、`audit/scorecard.csv`、`CHANGELOG.md`。`selftest/run_selftest.py` 全文不引用 gain_report，无需改动。
+- `USAGE.md` 的复算命令改为包内自洽：`python selftest/baseline_compare.py`（默认写根 `gain_report.json`）与 `python selftest/fault_injection.py`（默认工作目录 `selftest/fault_runs`，属 compliance 排除的生成物目录）。
+- `README.md` 异常场景口径改为与实测一致的 11/11（原文写的 7 个场景/10/10 是旧稿残留）。
+
+兼容
+- 包内仍为 50 个文本文件（迁移不是新增）；清洗代码、规则、输出契约与 v0.8.2 相同；`result.json` 字段不变。
+
+实测（本机干净副本真实运行）
+- `selftest/baseline_compare.py` rc=0：1188 键，人工改键 779 → 0；值正确率 0.3785 → 1.0；字段覆盖 0.133 → 1.0；人工步骤 6 → 2；返工 2 → 0；三例总耗时约 2–5 s → 3–6 s（本包更慢，如实保留，精确值见根 `gain_report.json`）。

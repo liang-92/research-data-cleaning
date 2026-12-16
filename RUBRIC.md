@@ -12,7 +12,7 @@
 | 维度 | 分值 | 本包对应产物（文件 / 字段） | 状态 | 缺口或说明 |
 | :-- | :-- | :-- | :-- | :-- |
 | 实际效果 | 40 | `clean.csv`（清洗后表）、`rejects.csv`（逐行拒绝理由）、`qc_report.json`（`row_accounting` 行数台账、`missing_by_level` 缺失分级、`anomalies`）、`result.json`（`status`、`rows`、`columns`、`findings`、`missing_level_counts`、`reconciliation`、`evidence`） | 覆盖 | 三个合成案例的逐键数值与 `_golden/clean_truth.csv` 一致；平台真实案例不在包内，见"未覆盖" |
-| 使用增益 | 25 | `selftest/baseline_compare.py` → `selftest/gain_report.json`；`baseline/baseline_naive.py`（对照侧代码全文交付） | 覆盖 | 同输入、同金标准、同比较代码跑两遍，两侧产物都落盘。基线由本包作者写，存在"把基线写弱"的动机，缓解办法是基线代码一并交付、评审可替换后重跑 |
+| 使用增益 | 25 | `selftest/baseline_compare.py` → `gain_report.json`；`baseline/baseline_naive.py`（对照侧代码全文交付） | 覆盖 | 同输入、同金标准、同比较代码跑两遍，两侧产物都落盘。基线由本包作者写，存在"把基线写弱"的动机，缓解办法是基线代码一并交付、评审可替换后重跑 |
 | 创新增益 | 15 | `scripts/consistency_check.py`（报告↔结果表回读重算）、`scripts/contract_guard.py`（输出契约）、`scripts/assertions_check.py` + `assertions.json`（文档绝对断言的机检）、`result.json.conservative_mode.triggered_by`（单维下限） | 覆盖 | 其中"值未换算时 `value` 留空、原文进 `value_display`"是本包的处理，目的是不让 47.199164 mg/kg dw 看起来像已归一值 |
 | 可靠体验 | 10 | `selftest/fault_injection.py` → `selftest/fault_report.json`（10 类坏输入）、`SKILL.md` 异常分支表、`LIMITS.md` 边界清单、`result.json.status` 三值约定 | 覆盖 | 坏输入下的 `status` 与 `findings` 由每类场景单独断言，不是只看"没崩" |
 | 生态贡献 | 10 | `SKILL.md`、`README.md`、`USAGE.md`、`examples/case-minimal/`（含 `case.json` 与两份 CSV）、`rules/rules.yaml`、`references/notes.md`、本文件 | 覆盖 | 最小示例只给输入、不给期望输出，评审要自己判断输出对不对；这是刻意留白，见下一节 |

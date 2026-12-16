@@ -35,4 +35,4 @@
 - `scripts/consistency_check.py:45` `check()`，11 类比对共 45 项（三例实测 `checked=45, failed=0`，见 `selftest/runs/*/run*/consistency.json`）。
 - `scripts/contract_guard.py:53` `normalize_contract`（两种写法归一化）、`:107` `check`（类型/枚举/必填）。
 - `selftest/fault_injection.py` 7 个异常场景全过，报告 `selftest/fault_report.json`：`empty_table` → `status=partial`、`corrupted_file` → `status=failed` 且日志有 `pipeline_error`、`no_register` 与 `no_contract` 均正常产出。
-- 增益对照：`selftest/gain_report.json` 中 naive 基线在 1188 个键上值正确率 0.3785、需人工改 779 行；本包 1.0、0 行；基线无质量报告（`report_consistency: not_available`），本包 `pass`。
+- 增益对照：`gain_report.json` 中 naive 基线在 1188 个键上值正确率 0.3785、需人工改 779 行；本包 1.0、0 行；基线无质量报告（`report_consistency: not_available`），本包 `pass`。

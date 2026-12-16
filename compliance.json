@@ -18,7 +18,7 @@
       "ok": true
     },
     "total_bytes": {
-      "value": 551576,
+      "value": 576119,
       "limit": 2097152,
       "ok": true
     },
@@ -73,18 +73,13 @@
       "utf8": true
     },
     {
-      "file": "audit\\audit_rounds.md",
-      "bytes": 4582,
-      "utf8": true
-    },
-    {
       "file": "audit\\defect_log.md",
-      "bytes": 10003,
+      "bytes": 14689,
       "utf8": true
     },
     {
       "file": "audit\\scorecard.csv",
-      "bytes": 5858,
+      "bytes": 5831,
       "utf8": true
     },
     {
@@ -94,7 +89,7 @@
     },
     {
       "file": "CHANGELOG.md",
-      "bytes": 10505,
+      "bytes": 14915,
       "utf8": true
     },
     {
@@ -113,13 +108,18 @@
       "utf8": true
     },
     {
+      "file": "gain_report.json",
+      "bytes": 8459,
+      "utf8": true
+    },
+    {
       "file": "GITHUB_URL.txt",
       "bytes": 59,
       "utf8": true
     },
     {
       "file": "innovation.md",
-      "bytes": 5082,
+      "bytes": 5073,
       "utf8": true
     },
     {
@@ -129,7 +129,7 @@
     },
     {
       "file": "README.md",
-      "bytes": 3201,
+      "bytes": 3193,
       "utf8": true
     },
     {
@@ -139,7 +139,7 @@
     },
     {
       "file": "RUBRIC.md",
-      "bytes": 5995,
+      "bytes": 5986,
       "utf8": true
     },
     {
@@ -199,7 +199,7 @@
     },
     {
       "file": "selftest\\baseline_compare.py",
-      "bytes": 11318,
+      "bytes": 14741,
       "utf8": true
     },
     {
@@ -224,17 +224,12 @@
     },
     {
       "file": "selftest\\fault_injection.py",
-      "bytes": 17315,
+      "bytes": 18104,
       "utf8": true
     },
     {
       "file": "selftest\\fault_report.json",
       "bytes": 2240,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\gain_report.json",
-      "bytes": 5391,
       "utf8": true
     },
     {
@@ -279,7 +274,7 @@
     },
     {
       "file": "selftest\\run_selftest.py",
-      "bytes": 7054,
+      "bytes": 7845,
       "utf8": true
     },
     {
@@ -294,7 +289,12 @@
     },
     {
       "file": "selftest\\test_report.json",
-      "bytes": 19260,
+      "bytes": 19263,
+      "utf8": true
+    },
+    {
+      "file": "selftest\\use_cases.py",
+      "bytes": 8319,
       "utf8": true
     },
     {
@@ -304,12 +304,12 @@
     },
     {
       "file": "SUBMISSION.md",
-      "bytes": 7866,
+      "bytes": 10537,
       "utf8": true
     },
     {
       "file": "USAGE.md",
-      "bytes": 3943,
+      "bytes": 4961,
       "utf8": true
     }
   ]
