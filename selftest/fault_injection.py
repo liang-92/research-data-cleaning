@@ -238,7 +238,7 @@ def scenario_corrupted(workdir: Path) -> dict:
     has_error_step = log.exists() and "pipeline_error" in log.read_text(encoding="utf-8", errors="replace")
     ok = (
         result is not None
-        and result["status"] in {"fail", "partial"}
+        and result["status"] in {"failed", "partial"}
         and (has_error_step or result["status"] == "partial")
         and "Traceback (most recent call last)" not in proc["stderr_tail"]
     )

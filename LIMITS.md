@@ -32,7 +32,7 @@
 
 ## 资源与平台约束
 
-- 50 个 UTF-8 文本文件、单文件 ≤ 500KB、总计 ≤ 2MB、无符号链接。
+- 49 个 UTF-8 文本文件（含 compliance.json 自身；不含运行生成物）、单文件 ≤ 500KB、总计 ≤ 2MB、无符号链接。
 - `selftest/fixtures` 与各 `*_runs` 目录是**生成物**，不进提交包；`compliance_check.py` 默认排除它们，并在报告里写明排除数量。
 - 单次脚本执行在本机实测约 2–3 秒（含 3 个夹具的完整链路），平台 900 秒预算内余量充足。
 
@@ -44,7 +44,7 @@
 9. **默认不产出任何替代值**：题面禁止对缺失/无效源值插补，LOD/2 也属统计替代，因此 `value_stat_lower` 默认整列不产出，`below_lod` 只打 `censored_not_imputed`。工单明确要求汇总口径时才加 `--emit-stat-lower`，列名为 `value_stat_lower_derived_for_summary_only`。下游若假定"非检出必有一个替代值"会踩空，这是刻意的。
 10. **词表外的缺失标记只能记账、不能正确分类**：`unmapped_tokens` 里出现 `TRACE`、`0*`、`BDL(<0.01)` 这类写法时，一律按 `not_measured` 处理并记账。真实案例若大量使用这类标记，四态统计会偏向"未测"，需先补 `rules.yaml` 的词表。
 
-11. **PDF 抽取依赖外部工具或库**：优先调平台给的 pdf-text-tool，其次 pdftotext、pypdf/PyMuPDF，最后才试 OCR。本机实测走的是 pdftotext；容器里若一个都没有，会返回 `status=blocked` 并列出尝试过的路径，不会输出空表。扫描件没有文本层时，OCR 质量决定一切，此时 `extraction.confidence < 0.6` 要人工核对 `_extracted/` 下的中间文件。
+11. **PDF 抽取依赖外部工具或库**：优先调平台给的 pdf-text-tool，其次 pdftotext、pypdf/PyMuPDF，最后才试 OCR。本机实测走的是 pdftotext；容器里若一个都没有，会返回 `status=failed` 并列出尝试过的路径，不会输出空表。扫描件没有文本层时，OCR 质量决定一切，此时 `extraction.confidence < 0.6` 要人工核对 `_extracted/` 下的中间文件。
 12. **运行期不依赖金标准**：`selftest/goldless_run.py` 会静态扫描 `scripts/` 并实跑一遍不带 `_golden` 的输入，确认主链路读不到金标准也照常产出。题面写明没有 quality-gold.md 运行文件，所以任何"先读 gold 再对齐"的写法都会在平台上空转。
 
 ## 第四轮补充（3 条）

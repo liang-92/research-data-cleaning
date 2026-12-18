@@ -20,7 +20,7 @@
         "imputed_rows": 0,
         "wrong_rows": 199,
         "rc": 0,
-        "seconds": 0.847,
+        "seconds": 1.41,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -63,7 +63,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 1.491,
+        "seconds": 2.53,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -103,7 +103,7 @@
         "imputed_rows": 0,
         "wrong_rows": 52,
         "rc": 0,
-        "seconds": 0.909,
+        "seconds": 1.248,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -146,7 +146,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 1.186,
+        "seconds": 1.433,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -183,7 +183,7 @@
         "value_accuracy": 0.0,
         "wrong_rows": 528,
         "rc": 1,
-        "seconds": 0.795,
+        "seconds": 0.989,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -230,7 +230,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 1.316,
+        "seconds": 1.651,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -276,8 +276,8 @@
     "manual_steps_reduced": 4,
     "field_coverage_baseline": 0.133333,
     "field_coverage_skill": 1.0,
-    "seconds_baseline_total": 2.551,
-    "seconds_skill_total": 3.993,
+    "seconds_baseline_total": 3.647,
+    "seconds_skill_total": 5.614,
     "report_consistency_baseline": "not_available",
     "report_consistency_skill": "pass"
   }

@@ -155,3 +155,21 @@
 
 实测（本机干净副本真实运行）
 - `selftest/baseline_compare.py` rc=0：1188 键，人工改键 779 → 0；值正确率 0.3785 → 1.0；字段覆盖 0.133 → 1.0；人工步骤 6 → 2；返工 2 → 0；三例总耗时约 2–5 s → 3–6 s（本包更慢，如实保留，精确值见根 `gain_report.json`）。
+
+
+## 0.8.4 — 2026-12-17（提升轮：五类清洗逐行决策、质量报告独立重算、五维提升审计）
+
+- `clean_pipeline.py` 新增 `build_cleaning_decisions()`：在最终 clean_out/rejects 之后生成五类清洗处理（编码与结构、主键归一与对齐、缺失分级、单位量程与异常、日期归一与去重）的 before/after 汇总 `qc_report.json["cleaning_decisions"]` 与逐行明细 `decisions.csv`（22 列、唯一 `decision_id`），并登记到 `manifest.outputs` 与 `result.outputs`；主状态 `ok/partial/fail` 判定不变。
+- `consistency_check.py` 新增 result/rejects/manifest 账目互证、质量报告声明值从 clean.csv 独立重算（逐条 `.recomputed/.match_flag`、与 `result.reconciliation/flags` 一致）、五类决策汇总与 decisions.csv 逐行核对；基础 77 项 + 重算 38–42 项 + 决策 16 项 = 每例 109–113 项；新增 `--negative-test` 5 类定向篡改全部拦截（15/15）。
+- `selftest/build_mock_cases.py` 为三夹具生成 `input/quality_report.md`（case-01 18 条、case-02 16 条全匹配；case-03 16 条含 1 处故意偏差 TSS observed_rows 41 vs 40）；`selftest/quality_rating.py` 改临时目录运行并写 `cleaning_audit`（baseline 1.83 → skill 4.75，claims 50/50，consistency 331/331，negative 15/15）。
+- 报告刷新：`selftest/test_report.json` 9/9、`selftest/fault_report.json` 11/11、`selftest/quality_report.json`、根 `gain_report.json`；`RUBRIC.md` 补五维得分差距审计、覆盖矩阵、三案 before/after 与公开来源调研记录；`SKILL.md`/`SUBMISSION.md`/`README.md` 同步 9 产物与命令。
+- 包内仍 50 个文本文件；未提交平台、未推 GitHub、未填表。
+
+## 0.8.5 — 2026-12-18（最终复核 P0/P1 修复）
+
+- `scripts/contract_guard.py`：`DEFAULT_STATUS_ENUM=["ok","partial","failed"]`；`normalize_contract()` 兼容 fields 列表/JSON Schema/仅 required；新增 `status_enum()`、`complete_result()`、`validate_result()`；失败统一输出 `failed`，按 `case.json#output_contract` 动态枚举补齐必填字段和类型，失败也写合法 `result.json`。
+- `scripts/clean_pipeline.py`：blocked 分支 `final_status="failed"`，所有成功/失败/兜底出口调用 `complete_result()`；量程超限追加 `invalid_range` 与 `out_of_range` flags，`missing_level="invalid_range"`，保留 `value_raw`/`value`。
+- `scripts/normalize.py` + `rules/rules.yaml`：`entry_missing` 移除 `"9999"`，正的可解析数值先走量程判定，新增 `positive_numeric_tokens: []` 与依据；`-999` 等负数哨兵保持 `entry_missing`。
+- `scripts/consistency_check.py`：`ALLOWED_LEVELS` 增加 `invalid_range`，缺失级别自洽检查同步适配。
+- `selftest/*`：契约 status 期望统一 `failed`；独立重算新增单位感知量程判定；goldless 在干净副本无夹具时临时生成夹具并在用后清理；包内自测全部通过。
+- 包内 49 个文本文件；未提交平台、未推 GitHub、未填表。

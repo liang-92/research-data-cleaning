@@ -32,7 +32,7 @@
 **我们怎么做。** 两条硬闸门。第一，`consistency_check.py` 只读 `clean.csv`，把报告里的每个数字（行数平衡、每指标缺失计数与缺失率、异常计数、主键唯一性、单位一致性、量程合规、非检出替代值、日期格式、有效位数）重新算一遍，与 `qc_report.json` 逐项比对，不一致立刻非零退出。第二，`contract_guard.py` 解析 `case.json` 的 `output_contract`（支持 fields 列表与 JSON Schema 子集两种写法，递归展开嵌套 required），缺字段/类型不符即退出码 2 并把 `missing_fields` 写进日志；没有契约时用内置默认 schema 并强制校验 `schema_declared`。此外空表、损坏文件、缺登记表都走显式降级，`status=partial/failed` 且 `result.json` 依然合法。
 
 **证据。**
-- `scripts/consistency_check.py:45` `check()`，11 类比对共 45 项（三例实测 `checked=45, failed=0`，见 `selftest/runs/*/run*/consistency.json`）。
+- `scripts/consistency_check.py` `check()`：基础比对 77 项，加质量报告声明重算 38–42 项与五类清洗决策检查 16 项，三例实测 113/109/109 项全过（见 `<运行目录>/consistency.json` 与 `selftest/quality_report.json → cleaning_audit.cases[].consistency`）。
 - `scripts/contract_guard.py:53` `normalize_contract`（两种写法归一化）、`:107` `check`（类型/枚举/必填）。
 - `selftest/fault_injection.py` 7 个异常场景全过，报告 `selftest/fault_report.json`：`empty_table` → `status=partial`、`corrupted_file` → `status=failed` 且日志有 `pipeline_error`、`no_register` 与 `no_contract` 均正常产出。
 - 增益对照：`gain_report.json` 中 naive 基线在 1188 个键上值正确率 0.3785、需人工改 779 行；本包 1.0、0 行；基线无质量报告（`report_consistency: not_available`），本包 `pass`。

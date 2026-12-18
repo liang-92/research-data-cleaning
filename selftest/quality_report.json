@@ -177,5 +177,1672 @@
       "skill": 4.75,
       "delta": 2.92
     }
+  },
+  "cleaning_audit": {
+    "totals": {
+      "cases": 3,
+      "five_class_cases_ok": 3,
+      "reconciliation_claims_checked": 50,
+      "reconciliation_claims_passed": 50,
+      "reconciliation_mismatches_detected": 1,
+      "consistency_checks_total": 331,
+      "consistency_passed_total": 331,
+      "report_recompute_checked_total": 118,
+      "report_recompute_passed_total": 118,
+      "cleaning_decision_checks_total": 48,
+      "cleaning_decision_passed_total": 48,
+      "negative_tests_total": 15,
+      "negative_blocked_total": 15
+    },
+    "cases": [
+      {
+        "case": "case-01-normal",
+        "result_status": "ok",
+        "five_class_ids_ok": true,
+        "cleaning_decisions": {
+          "rows_total": 536,
+          "rows_clean": 528,
+          "rows_rejected": 8,
+          "row_decisions_csv": "decisions.csv",
+          "classes": [
+            {
+              "class_id": "01_encoding_and_structure",
+              "name": "编码/分隔符/表头单位与结构噪声",
+              "before": {
+                "raw_input_rows": 536,
+                "inputs": [
+                  {
+                    "file": "measurements.csv",
+                    "encoding": "utf-8-sig",
+                    "delimiter": ",",
+                    "has_bom": false,
+                    "fallback_used": false
+                  },
+                  {
+                    "file": "lab_register.csv",
+                    "encoding": "utf-8-sig",
+                    "delimiter": ",",
+                    "has_bom": false,
+                    "fallback_used": false
+                  }
+                ]
+              },
+              "decisions": {
+                "encoding_selected": {
+                  "measurements.csv": "utf-8-sig",
+                  "lab_register.csv": "utf-8-sig"
+                },
+                "delimiter_selected": {
+                  "measurements.csv": ",",
+                  "lab_register.csv": ","
+                },
+                "header_units": {},
+                "schema_maps": [
+                  {
+                    "table_kind": "measurements",
+                    "mapping_hit_rate": 0.875,
+                    "low_confidence": false
+                  },
+                  {
+                    "table_kind": "lab_register",
+                    "mapping_hit_rate": 1.0,
+                    "low_confidence": false
+                  }
+                ],
+                "structural_rejected": 2,
+                "structural_rejected_by_reason": {
+                  "empty_row": 0,
+                  "structural_note_row": 2
+                }
+              },
+              "after": {
+                "rows_after_structure": 534
+              },
+              "evidence": [
+                "schema.json#probes",
+                "schema.json#header_units",
+                "rejects.csv#reject_reason",
+                "run.jsonl"
+              ],
+              "rules": "WO-01 探测编码与分隔符；WO-06 结构噪声单列"
+            },
+            {
+              "class_id": "02_key_normalization_and_alignment",
+              "name": "主键归一化、冲突留痕与跨表对齐",
+              "before": {
+                "rows_after_structure": 534,
+                "key_fields": [
+                  "sample_id",
+                  "analyte",
+                  "replicate"
+                ],
+                "key_conflict_groups": 16,
+                "key_conflict_rows": 37,
+                "register_present": true
+              },
+              "decisions": {
+                "rows_with_key_normalization": 528,
+                "normalization_examples": [
+                  {
+                    "raw": "S-016|TSS|R1",
+                    "norm": "S-16|TSS|R1",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-005|PB|R1",
+                    "norm": "S-5|PB|R1",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-009|COD|R2",
+                    "norm": "S-9|COD|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-002|TSS|R2",
+                    "norm": "S-2|TSS|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-001|PH|R1",
+                    "norm": "S-1|PH|R1",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-011|EC|R1",
+                    "norm": "S-11|EC|R1",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-010|Pb|R2",
+                    "norm": "S-10|PB|R2",
+                    "decision": "normalized:sample_id+analyte"
+                  },
+                  {
+                    "raw": "S-006|ZN|R2",
+                    "norm": "S-6|ZN|R2",
+                    "decision": "normalized:sample_id"
+                  }
+                ],
+                "key_conflicts_logged": {
+                  "S-10": 2,
+                  "S-11": 2,
+                  "S-13": 2,
+                  "S-14": 2,
+                  "S-16": 2,
+                  "S-17": 3,
+                  "S-18": 2,
+                  "S-19": 3,
+                  "S-2": 2,
+                  "S-21": 4,
+                  "S-22": 2,
+                  "S-23": 2,
+                  "S-3": 2,
+                  "S-5": 2,
+                  "S-7": 2,
+                  "S-8": 3
+                },
+                "left_only_samples": [
+                  "S-20",
+                  "S-21"
+                ],
+                "right_only_samples": [
+                  "S-99"
+                ],
+                "unmatched_rows_kept": true,
+                "dedup_key_fields": [
+                  "sample_id_norm",
+                  "analyte_norm",
+                  "replicate_norm"
+                ]
+              },
+              "after": {
+                "distinct_samples": 24,
+                "distinct_analytes": 11,
+                "duplicate_primary_keys": 0
+              },
+              "evidence": [
+                "clean.csv#sample_id_norm,analyte_norm,replicate_norm",
+                "qc_report.json#key_alignment",
+                "qc_report.json#key_normalization_conflicts"
+              ],
+              "rules": "归一化后比对，未匹配不丢弃；主键唯一由 consistency_check 复核"
+            },
+            {
+              "class_id": "03_missing_level_classification",
+              "name": "缺失分级、真零识别与禁填补",
+              "before": {
+                "rows_after_structure": 534
+              },
+              "decisions": {
+                "level_counts_by_analyte": {
+                  "PH": {
+                    "observed": 43,
+                    "entry_missing": 3,
+                    "not_measured": 2
+                  },
+                  "NO3-N": {
+                    "observed": 47,
+                    "below_lod": 1
+                  },
+                  "NH4-N": {
+                    "observed": 48
+                  },
+                  "TP": {
+                    "observed": 41,
+                    "entry_missing": 4,
+                    "below_lod": 2,
+                    "not_measured": 1
+                  },
+                  "COD": {
+                    "observed": 41,
+                    "below_lod": 3,
+                    "entry_missing": 2,
+                    "not_measured": 2
+                  },
+                  "TSS": {
+                    "observed": 40,
+                    "true_zero": 3,
+                    "entry_missing": 2,
+                    "below_lod": 2,
+                    "not_measured": 1
+                  },
+                  "CU": {
+                    "observed": 41,
+                    "entry_missing": 4,
+                    "below_lod": 2,
+                    "not_measured": 1
+                  },
+                  "PB": {
+                    "observed": 39,
+                    "below_lod": 6,
+                    "entry_missing": 2,
+                    "not_measured": 1
+                  },
+                  "ZN": {
+                    "observed": 44,
+                    "entry_missing": 3,
+                    "below_lod": 1
+                  },
+                  "EC": {
+                    "observed": 45,
+                    "entry_missing": 2,
+                    "not_measured": 1
+                  },
+                  "TURB": {
+                    "observed": 43,
+                    "true_zero": 3,
+                    "not_measured": 1,
+                    "below_lod": 1
+                  }
+                },
+                "level_totals": {
+                  "below_lod": 18,
+                  "entry_missing": 22,
+                  "not_measured": 10,
+                  "observed": 472,
+                  "true_zero": 6
+                },
+                "unmapped_tokens": {
+                  "count": 0,
+                  "distinct": 0,
+                  "policy": "unmapped -> not_measured + logged"
+                },
+                "lod_missing_for_below_lod_rows": 0,
+                "ambiguous_zero_rows": 0,
+                "missing_conflict_rows": 0,
+                "imputation_entries": 0,
+                "allow_impute": false
+              },
+              "after": {
+                "observed_rows": 472,
+                "true_zero_rows": 6,
+                "below_lod_rows": 18,
+                "not_measured_rows": 10,
+                "entry_missing_rows": 22,
+                "missing_rows_total": 50,
+                "imputed_rows": 0
+              },
+              "evidence": [
+                "clean.csv#missing_level,value",
+                "qc_report.json#missing_by_level",
+                "qc_report.json#imputation",
+                "result.json#missing_level_counts"
+              ],
+              "rules": "四级缺失不得混同；默认禁止任何插补"
+            },
+            {
+              "class_id": "04_unit_range_and_outlier",
+              "name": "单位归一、量程与异常值处置",
+              "before": {
+                "rows_after_structure": 534
+              },
+              "decisions": {
+                "unit_conversions": [
+                  {
+                    "from": "mS/cm",
+                    "to": "uS/cm",
+                    "rows": 18
+                  },
+                  {
+                    "from": "mg/L",
+                    "to": "ug/L",
+                    "rows": 46
+                  },
+                  {
+                    "from": "ug/L",
+                    "to": "mg/L",
+                    "rows": 71
+                  }
+                ],
+                "unit_conversion_rows": 135,
+                "excluded_unit_rows": 2,
+                "invalid_range_rows": 3,
+                "unresolved_unit_rows": 2,
+                "outlier_flagged": 35,
+                "outlier_counts": {
+                  "retain": 32,
+                  "cap": 0,
+                  "exclude": 0,
+                  "retain_range_violation": 3
+                },
+                "outlier_method": "range_and_distribution_dual"
+              },
+              "after": {
+                "status_counts": {
+                  "ok": 464,
+                  "key_unmatched_left": 44,
+                  "flagged_outlier": 15,
+                  "invalid_range": 3,
+                  "excluded_unit": 2
+                },
+                "outlier_action_counts": {
+                  "na": 493,
+                  "retain": 32,
+                  "retain_range_violation": 3
+                },
+                "nonzero_canonical_units": 476
+              },
+              "evidence": [
+                "clean.csv#unit,unit_status,outlier_action,status",
+                "qc_report.json#unit_conversions",
+                "qc_report.json#anomalies",
+                "qc_report.json#outliers"
+              ],
+              "rules": "换算可逆并留痕；超量程保留原值标 invalid_range；异常值只标记不擅删"
+            },
+            {
+              "class_id": "05_date_normalization_and_dedup",
+              "name": "日期规范化与近似重复合并",
+              "before": {
+                "rows_after_structure": 534,
+                "date_raw_present": 534,
+                "duplicate_groups": 6
+              },
+              "decisions": {
+                "date_conversions": {
+                  "excel_serial": 139,
+                  "format_table": 392,
+                  "unparsed": 0,
+                  "ambiguous": 3
+                },
+                "dedup_status": "applied",
+                "duplicate_groups": 6,
+                "duplicates_dropped": 6,
+                "duplicate_keep_rule": "value_present > method_match > earliest_date > smallest_row_index",
+                "similar_rows_kept_by_batch": 0,
+                "approx_duplicate_groups": {},
+                "batch_in_dedup_key": false
+              },
+              "after": {
+                "rows_final": 528,
+                "valid_iso_date_rows": 525,
+                "duplicate_primary_keys": 0
+              },
+              "evidence": [
+                "clean.csv#measure_date,row_index",
+                "rejects.csv#reject_reason=duplicate_secondary",
+                "qc_report.json#date_conversions",
+                "qc_report.json#dup_groups"
+              ],
+              "rules": "WO-05 近似重复合并并留依据；日期统一 ISO 或留空"
+            }
+          ]
+        },
+        "quality_report_reconciliation": {
+          "claims_found": 18,
+          "checked": 18,
+          "mismatch_count": 0,
+          "rows": [
+            {
+              "analyte": "TSS",
+              "metric": "rows",
+              "stated": 48.0,
+              "computed": 48.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "observed_rows",
+              "stated": 40.0,
+              "computed": 40.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "missing_rows",
+              "stated": 5.0,
+              "computed": 5.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "below_lod_rows",
+              "stated": 2.0,
+              "computed": 2.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "not_measured_rows",
+              "stated": 1.0,
+              "computed": 1.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "distinct_samples",
+              "stated": 24.0,
+              "computed": 24.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "mean",
+              "stated": 1202.428897,
+              "computed": 1202.428897,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "rows",
+              "stated": 48.0,
+              "computed": 48.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "observed_rows",
+              "stated": 41.0,
+              "computed": 41.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "missing_rows",
+              "stated": 7.0,
+              "computed": 7.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "below_lod_rows",
+              "stated": 3.0,
+              "computed": 3.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "not_measured_rows",
+              "stated": 2.0,
+              "computed": 2.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "mean",
+              "stated": 98.008249,
+              "computed": 98.008249,
+              "diff": -0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "PB",
+              "metric": "observed_rows",
+              "stated": 39.0,
+              "computed": 39.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "PB",
+              "metric": "missing_rows",
+              "stated": 9.0,
+              "computed": 9.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "PB",
+              "metric": "below_lod_rows",
+              "stated": 6.0,
+              "computed": 6.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "PB",
+              "metric": "distinct_samples",
+              "stated": 24.0,
+              "computed": 24.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "PB",
+              "metric": "mean",
+              "stated": 516.115331,
+              "computed": 516.115331,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            }
+          ],
+          "mismatches": [],
+          "note": "声明值来自质量报告，computed 来自清洗表；不一致不代表清洗错，但必须逐条解释"
+        },
+        "independent_recompute": {
+          "rows_checked": 18,
+          "rows_passed": 18,
+          "claims_found": 18,
+          "mismatch_count": 0,
+          "recomputed_mismatch_count": 0,
+          "flag_emitted": false
+        },
+        "consistency": {
+          "status": "pass",
+          "checked": 113,
+          "passed": 113,
+          "failed": 0,
+          "report_recompute_checked": 42,
+          "report_recompute_passed": 42,
+          "cleaning_decision_checks": 16,
+          "cleaning_decision_passed": 16,
+          "negative_tests": 5,
+          "negative_blocked": 5,
+          "negative_all_blocked": true
+        }
+      },
+      {
+        "case": "case-02-boundary",
+        "result_status": "ok",
+        "five_class_ids_ok": true,
+        "cleaning_decisions": {
+          "rows_total": 137,
+          "rows_clean": 132,
+          "rows_rejected": 5,
+          "row_decisions_csv": "decisions.csv",
+          "classes": [
+            {
+              "class_id": "01_encoding_and_structure",
+              "name": "编码/分隔符/表头单位与结构噪声",
+              "before": {
+                "raw_input_rows": 137,
+                "inputs": [
+                  {
+                    "file": "measurements.csv",
+                    "encoding": "gb18030",
+                    "delimiter": ",",
+                    "has_bom": false,
+                    "fallback_used": false
+                  },
+                  {
+                    "file": "lab_register.csv",
+                    "encoding": "utf-8-sig",
+                    "delimiter": ",",
+                    "has_bom": false,
+                    "fallback_used": false
+                  }
+                ]
+              },
+              "decisions": {
+                "encoding_selected": {
+                  "measurements.csv": "gb18030",
+                  "lab_register.csv": "utf-8-sig"
+                },
+                "delimiter_selected": {
+                  "measurements.csv": ",",
+                  "lab_register.csv": ","
+                },
+                "header_units": {},
+                "schema_maps": [
+                  {
+                    "table_kind": "measurements",
+                    "mapping_hit_rate": 0.875,
+                    "low_confidence": false
+                  },
+                  {
+                    "table_kind": "lab_register",
+                    "mapping_hit_rate": 1.0,
+                    "low_confidence": false
+                  }
+                ],
+                "structural_rejected": 2,
+                "structural_rejected_by_reason": {
+                  "empty_row": 0,
+                  "structural_note_row": 2
+                }
+              },
+              "after": {
+                "rows_after_structure": 135
+              },
+              "evidence": [
+                "schema.json#probes",
+                "schema.json#header_units",
+                "rejects.csv#reject_reason",
+                "run.jsonl"
+              ],
+              "rules": "WO-01 探测编码与分隔符；WO-06 结构噪声单列"
+            },
+            {
+              "class_id": "02_key_normalization_and_alignment",
+              "name": "主键归一化、冲突留痕与跨表对齐",
+              "before": {
+                "rows_after_structure": 135,
+                "key_fields": [
+                  "sample_id",
+                  "analyte",
+                  "replicate"
+                ],
+                "key_conflict_groups": 3,
+                "key_conflict_rows": 7,
+                "register_present": true
+              },
+              "decisions": {
+                "rows_with_key_normalization": 132,
+                "normalization_examples": [
+                  {
+                    "raw": "S-004|TURB|R2",
+                    "norm": "S-4|TURB|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-006|NO3-N|R2",
+                    "norm": "S-6|NO3-N|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-006|COD|R2",
+                    "norm": "S-6|COD|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-004|NH4-N|R1",
+                    "norm": "S-4|NH4-N|R1",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-001|NO3-N|R2",
+                    "norm": "S-1|NO3-N|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-005|ZN|R2",
+                    "norm": "S-5|ZN|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-001|NH4-N|R2",
+                    "norm": "S-1|NH4-N|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-005|EC|R2",
+                    "norm": "S-5|EC|R2",
+                    "decision": "normalized:sample_id"
+                  }
+                ],
+                "key_conflicts_logged": {
+                  "S-4": 2,
+                  "S-5": 3,
+                  "S-6": 2
+                },
+                "left_only_samples": [],
+                "right_only_samples": [],
+                "unmatched_rows_kept": true,
+                "dedup_key_fields": [
+                  "sample_id_norm",
+                  "analyte_norm",
+                  "replicate_norm"
+                ]
+              },
+              "after": {
+                "distinct_samples": 6,
+                "distinct_analytes": 11,
+                "duplicate_primary_keys": 0
+              },
+              "evidence": [
+                "clean.csv#sample_id_norm,analyte_norm,replicate_norm",
+                "qc_report.json#key_alignment",
+                "qc_report.json#key_normalization_conflicts"
+              ],
+              "rules": "归一化后比对，未匹配不丢弃；主键唯一由 consistency_check 复核"
+            },
+            {
+              "class_id": "03_missing_level_classification",
+              "name": "缺失分级、真零识别与禁填补",
+              "before": {
+                "rows_after_structure": 135
+              },
+              "decisions": {
+                "level_counts_by_analyte": {
+                  "PH": {
+                    "observed": 11,
+                    "entry_missing": 1
+                  },
+                  "NO3-N": {
+                    "observed": 10,
+                    "entry_missing": 1,
+                    "below_lod": 1
+                  },
+                  "NH4-N": {
+                    "observed": 12
+                  },
+                  "TP": {
+                    "observed": 12
+                  },
+                  "COD": {
+                    "observed": 11,
+                    "entry_missing": 1
+                  },
+                  "TSS": {
+                    "observed": 9,
+                    "true_zero": 2,
+                    "below_lod": 1
+                  },
+                  "CU": {
+                    "observed": 11,
+                    "below_lod": 1
+                  },
+                  "PB": {
+                    "observed": 11,
+                    "entry_missing": 1
+                  },
+                  "ZN": {
+                    "observed": 10,
+                    "entry_missing": 2
+                  },
+                  "EC": {
+                    "observed": 9,
+                    "not_measured": 3
+                  },
+                  "TURB": {
+                    "observed": 11,
+                    "below_lod": 1
+                  }
+                },
+                "level_totals": {
+                  "below_lod": 4,
+                  "entry_missing": 6,
+                  "not_measured": 3,
+                  "observed": 117,
+                  "true_zero": 2
+                },
+                "unmapped_tokens": {
+                  "count": 0,
+                  "distinct": 0,
+                  "policy": "unmapped -> not_measured + logged"
+                },
+                "lod_missing_for_below_lod_rows": 0,
+                "ambiguous_zero_rows": 0,
+                "missing_conflict_rows": 0,
+                "imputation_entries": 0,
+                "allow_impute": false
+              },
+              "after": {
+                "observed_rows": 117,
+                "true_zero_rows": 2,
+                "below_lod_rows": 4,
+                "not_measured_rows": 3,
+                "entry_missing_rows": 6,
+                "missing_rows_total": 13,
+                "imputed_rows": 0
+              },
+              "evidence": [
+                "clean.csv#missing_level,value",
+                "qc_report.json#missing_by_level",
+                "qc_report.json#imputation",
+                "result.json#missing_level_counts"
+              ],
+              "rules": "四级缺失不得混同；默认禁止任何插补"
+            },
+            {
+              "class_id": "04_unit_range_and_outlier",
+              "name": "单位归一、量程与异常值处置",
+              "before": {
+                "rows_after_structure": 135
+              },
+              "decisions": {
+                "unit_conversions": [
+                  {
+                    "from": "mS/cm",
+                    "to": "uS/cm",
+                    "rows": 5
+                  },
+                  {
+                    "from": "mg/L",
+                    "to": "ug/L",
+                    "rows": 14
+                  },
+                  {
+                    "from": "ug/L",
+                    "to": "mg/L",
+                    "rows": 16
+                  }
+                ],
+                "unit_conversion_rows": 35,
+                "excluded_unit_rows": 1,
+                "invalid_range_rows": 1,
+                "unresolved_unit_rows": 1,
+                "outlier_flagged": 11,
+                "outlier_counts": {
+                  "retain": 10,
+                  "cap": 0,
+                  "exclude": 0,
+                  "retain_range_violation": 1
+                },
+                "outlier_method": "range_and_distribution_dual"
+              },
+              "after": {
+                "status_counts": {
+                  "ok": 124,
+                  "flagged_outlier": 6,
+                  "invalid_range": 1,
+                  "excluded_unit": 1
+                },
+                "outlier_action_counts": {
+                  "na": 121,
+                  "retain": 10,
+                  "retain_range_violation": 1
+                },
+                "nonzero_canonical_units": 118
+              },
+              "evidence": [
+                "clean.csv#unit,unit_status,outlier_action,status",
+                "qc_report.json#unit_conversions",
+                "qc_report.json#anomalies",
+                "qc_report.json#outliers"
+              ],
+              "rules": "换算可逆并留痕；超量程保留原值标 invalid_range；异常值只标记不擅删"
+            },
+            {
+              "class_id": "05_date_normalization_and_dedup",
+              "name": "日期规范化与近似重复合并",
+              "before": {
+                "rows_after_structure": 135,
+                "date_raw_present": 135,
+                "duplicate_groups": 3
+              },
+              "decisions": {
+                "date_conversions": {
+                  "excel_serial": 37,
+                  "format_table": 97,
+                  "unparsed": 0,
+                  "ambiguous": 1
+                },
+                "dedup_status": "applied",
+                "duplicate_groups": 3,
+                "duplicates_dropped": 3,
+                "duplicate_keep_rule": "value_present > method_match > earliest_date > smallest_row_index",
+                "similar_rows_kept_by_batch": 0,
+                "approx_duplicate_groups": {},
+                "batch_in_dedup_key": false
+              },
+              "after": {
+                "rows_final": 132,
+                "valid_iso_date_rows": 131,
+                "duplicate_primary_keys": 0
+              },
+              "evidence": [
+                "clean.csv#measure_date,row_index",
+                "rejects.csv#reject_reason=duplicate_secondary",
+                "qc_report.json#date_conversions",
+                "qc_report.json#dup_groups"
+              ],
+              "rules": "WO-05 近似重复合并并留依据；日期统一 ISO 或留空"
+            }
+          ]
+        },
+        "quality_report_reconciliation": {
+          "claims_found": 16,
+          "checked": 16,
+          "mismatch_count": 0,
+          "rows": [
+            {
+              "analyte": "TSS",
+              "metric": "rows",
+              "stated": 12.0,
+              "computed": 12.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "observed_rows",
+              "stated": 9.0,
+              "computed": 9.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "missing_rows",
+              "stated": 1.0,
+              "computed": 1.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "below_lod_rows",
+              "stated": 1.0,
+              "computed": 1.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "not_measured_rows",
+              "stated": 0.0,
+              "computed": 0.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "distinct_samples",
+              "stated": 6.0,
+              "computed": 6.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "mean",
+              "stated": 72.726969,
+              "computed": 72.726969,
+              "diff": -0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "rows",
+              "stated": 12.0,
+              "computed": 12.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "observed_rows",
+              "stated": 11.0,
+              "computed": 11.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "missing_rows",
+              "stated": 1.0,
+              "computed": 1.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "below_lod_rows",
+              "stated": 0.0,
+              "computed": 0.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "mean",
+              "stated": 1890.664987,
+              "computed": 1890.664987,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "EC",
+              "metric": "observed_rows",
+              "stated": 9.0,
+              "computed": 9.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "EC",
+              "metric": "missing_rows",
+              "stated": 3.0,
+              "computed": 3.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "EC",
+              "metric": "not_measured_rows",
+              "stated": 3.0,
+              "computed": 3.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "EC",
+              "metric": "mean",
+              "stated": 684.22169,
+              "computed": 684.22169,
+              "diff": -0.0,
+              "match": true,
+              "source": "quality_report.md"
+            }
+          ],
+          "mismatches": [],
+          "note": "声明值来自质量报告，computed 来自清洗表；不一致不代表清洗错，但必须逐条解释"
+        },
+        "independent_recompute": {
+          "rows_checked": 16,
+          "rows_passed": 16,
+          "claims_found": 16,
+          "mismatch_count": 0,
+          "recomputed_mismatch_count": 0,
+          "flag_emitted": false
+        },
+        "consistency": {
+          "status": "pass",
+          "checked": 109,
+          "passed": 109,
+          "failed": 0,
+          "report_recompute_checked": 38,
+          "report_recompute_passed": 38,
+          "cleaning_decision_checks": 16,
+          "cleaning_decision_passed": 16,
+          "negative_tests": 5,
+          "negative_blocked": 5,
+          "negative_all_blocked": true
+        }
+      },
+      {
+        "case": "case-03-fault",
+        "result_status": "ok",
+        "five_class_ids_ok": true,
+        "cleaning_decisions": {
+          "rows_total": 540,
+          "rows_clean": 528,
+          "rows_rejected": 12,
+          "row_decisions_csv": "decisions.csv",
+          "classes": [
+            {
+              "class_id": "01_encoding_and_structure",
+              "name": "编码/分隔符/表头单位与结构噪声",
+              "before": {
+                "raw_input_rows": 540,
+                "inputs": [
+                  {
+                    "file": "measurements.tsv",
+                    "encoding": "utf-8-sig",
+                    "delimiter": ";",
+                    "has_bom": true,
+                    "fallback_used": false
+                  },
+                  {
+                    "file": "lab_register.csv",
+                    "encoding": "utf-8-sig",
+                    "delimiter": ",",
+                    "has_bom": false,
+                    "fallback_used": false
+                  }
+                ]
+              },
+              "decisions": {
+                "encoding_selected": {
+                  "measurements.tsv": "utf-8-sig",
+                  "lab_register.csv": "utf-8-sig"
+                },
+                "delimiter_selected": {
+                  "measurements.tsv": ";",
+                  "lab_register.csv": ","
+                },
+                "header_units": {},
+                "schema_maps": [
+                  {
+                    "table_kind": "measurements",
+                    "mapping_hit_rate": 0.875,
+                    "low_confidence": false
+                  },
+                  {
+                    "table_kind": "lab_register",
+                    "mapping_hit_rate": 1.0,
+                    "low_confidence": false
+                  }
+                ],
+                "structural_rejected": 2,
+                "structural_rejected_by_reason": {
+                  "empty_row": 0,
+                  "structural_note_row": 2
+                }
+              },
+              "after": {
+                "rows_after_structure": 538
+              },
+              "evidence": [
+                "schema.json#probes",
+                "schema.json#header_units",
+                "rejects.csv#reject_reason",
+                "run.jsonl"
+              ],
+              "rules": "WO-01 探测编码与分隔符；WO-06 结构噪声单列"
+            },
+            {
+              "class_id": "02_key_normalization_and_alignment",
+              "name": "主键归一化、冲突留痕与跨表对齐",
+              "before": {
+                "rows_after_structure": 538,
+                "key_fields": [
+                  "sample_id",
+                  "analyte",
+                  "replicate"
+                ],
+                "key_conflict_groups": 17,
+                "key_conflict_rows": 43,
+                "register_present": true
+              },
+              "decisions": {
+                "rows_with_key_normalization": 528,
+                "normalization_examples": [
+                  {
+                    "raw": "S-006|铜|R1",
+                    "norm": "S-6|CU|R1",
+                    "decision": "normalized:sample_id+analyte"
+                  },
+                  {
+                    "raw": "S_24|SS|",
+                    "norm": "S-24|TSS|R1",
+                    "decision": "normalized:sample_id+analyte+replicate"
+                  },
+                  {
+                    "raw": "S-011|PB|R2",
+                    "norm": "S-11|PB|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-001|ZN|R1",
+                    "norm": "S-1|ZN|R1",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-002|TP|R2",
+                    "norm": "S-2|TP|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-007|COD|R2",
+                    "norm": "S-7|COD|R2",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-014|NO3-N|R1",
+                    "norm": "S-14|NO3-N|R1",
+                    "decision": "normalized:sample_id"
+                  },
+                  {
+                    "raw": "S-007|EC|R2",
+                    "norm": "S-7|EC|R2",
+                    "decision": "normalized:sample_id"
+                  }
+                ],
+                "key_conflicts_logged": {
+                  "S-1": 2,
+                  "S-12": 4,
+                  "S-13": 3,
+                  "S-14": 2,
+                  "S-17": 2,
+                  "S-18": 2,
+                  "S-19": 2,
+                  "S-20": 2,
+                  "S-21": 2,
+                  "S-23": 3,
+                  "S-24": 3,
+                  "S-3": 3,
+                  "S-4": 3,
+                  "S-6": 4,
+                  "S-7": 2,
+                  "S-8": 2,
+                  "S-9": 2
+                },
+                "left_only_samples": [
+                  "S-17",
+                  "S-18",
+                  "S-3"
+                ],
+                "right_only_samples": [
+                  "S-97",
+                  "S-98"
+                ],
+                "unmatched_rows_kept": true,
+                "dedup_key_fields": [
+                  "sample_id_norm",
+                  "analyte_norm",
+                  "replicate_norm"
+                ]
+              },
+              "after": {
+                "distinct_samples": 24,
+                "distinct_analytes": 11,
+                "duplicate_primary_keys": 0
+              },
+              "evidence": [
+                "clean.csv#sample_id_norm,analyte_norm,replicate_norm",
+                "qc_report.json#key_alignment",
+                "qc_report.json#key_normalization_conflicts"
+              ],
+              "rules": "归一化后比对，未匹配不丢弃；主键唯一由 consistency_check 复核"
+            },
+            {
+              "class_id": "03_missing_level_classification",
+              "name": "缺失分级、真零识别与禁填补",
+              "before": {
+                "rows_after_structure": 538
+              },
+              "decisions": {
+                "level_counts_by_analyte": {
+                  "PH": {
+                    "observed": 43,
+                    "not_measured": 4,
+                    "entry_missing": 1
+                  },
+                  "NO3-N": {
+                    "observed": 43,
+                    "below_lod": 2,
+                    "not_measured": 2,
+                    "entry_missing": 1
+                  },
+                  "NH4-N": {
+                    "observed": 41,
+                    "below_lod": 5,
+                    "entry_missing": 2
+                  },
+                  "TP": {
+                    "observed": 41,
+                    "entry_missing": 4,
+                    "not_measured": 3
+                  },
+                  "COD": {
+                    "observed": 34,
+                    "below_lod": 8,
+                    "entry_missing": 5,
+                    "not_measured": 1
+                  },
+                  "TSS": {
+                    "observed": 40,
+                    "true_zero": 3,
+                    "below_lod": 2,
+                    "entry_missing": 2,
+                    "not_measured": 1
+                  },
+                  "CU": {
+                    "observed": 39,
+                    "entry_missing": 6,
+                    "below_lod": 2,
+                    "not_measured": 1
+                  },
+                  "PB": {
+                    "observed": 45,
+                    "below_lod": 2,
+                    "entry_missing": 1
+                  },
+                  "ZN": {
+                    "observed": 36,
+                    "below_lod": 6,
+                    "entry_missing": 5,
+                    "not_measured": 1
+                  },
+                  "EC": {
+                    "observed": 39,
+                    "entry_missing": 5,
+                    "not_measured": 4
+                  },
+                  "TURB": {
+                    "observed": 35,
+                    "true_zero": 5,
+                    "entry_missing": 4,
+                    "below_lod": 3,
+                    "not_measured": 1
+                  }
+                },
+                "level_totals": {
+                  "below_lod": 30,
+                  "entry_missing": 36,
+                  "not_measured": 18,
+                  "observed": 436,
+                  "true_zero": 8
+                },
+                "unmapped_tokens": {
+                  "count": 0,
+                  "distinct": 0,
+                  "policy": "unmapped -> not_measured + logged"
+                },
+                "lod_missing_for_below_lod_rows": 0,
+                "ambiguous_zero_rows": 0,
+                "missing_conflict_rows": 0,
+                "imputation_entries": 0,
+                "allow_impute": false
+              },
+              "after": {
+                "observed_rows": 436,
+                "true_zero_rows": 8,
+                "below_lod_rows": 30,
+                "not_measured_rows": 18,
+                "entry_missing_rows": 36,
+                "missing_rows_total": 84,
+                "imputed_rows": 0
+              },
+              "evidence": [
+                "clean.csv#missing_level,value",
+                "qc_report.json#missing_by_level",
+                "qc_report.json#imputation",
+                "result.json#missing_level_counts"
+              ],
+              "rules": "四级缺失不得混同；默认禁止任何插补"
+            },
+            {
+              "class_id": "04_unit_range_and_outlier",
+              "name": "单位归一、量程与异常值处置",
+              "before": {
+                "rows_after_structure": 538
+              },
+              "decisions": {
+                "unit_conversions": [
+                  {
+                    "from": "mS/cm",
+                    "to": "uS/cm",
+                    "rows": 21
+                  },
+                  {
+                    "from": "mg/L",
+                    "to": "ug/L",
+                    "rows": 47
+                  },
+                  {
+                    "from": "ug/L",
+                    "to": "mg/L",
+                    "rows": 63
+                  }
+                ],
+                "unit_conversion_rows": 131,
+                "excluded_unit_rows": 5,
+                "invalid_range_rows": 6,
+                "unresolved_unit_rows": 5,
+                "outlier_flagged": 42,
+                "outlier_counts": {
+                  "retain": 36,
+                  "cap": 0,
+                  "exclude": 0,
+                  "retain_range_violation": 6
+                },
+                "outlier_method": "range_and_distribution_dual"
+              },
+              "after": {
+                "status_counts": {
+                  "ok": 438,
+                  "key_unmatched_left": 65,
+                  "flagged_outlier": 14,
+                  "invalid_range": 6,
+                  "excluded_unit": 5
+                },
+                "outlier_action_counts": {
+                  "na": 486,
+                  "retain": 36,
+                  "retain_range_violation": 6
+                },
+                "nonzero_canonical_units": 439
+              },
+              "evidence": [
+                "clean.csv#unit,unit_status,outlier_action,status",
+                "qc_report.json#unit_conversions",
+                "qc_report.json#anomalies",
+                "qc_report.json#outliers"
+              ],
+              "rules": "换算可逆并留痕；超量程保留原值标 invalid_range；异常值只标记不擅删"
+            },
+            {
+              "class_id": "05_date_normalization_and_dedup",
+              "name": "日期规范化与近似重复合并",
+              "before": {
+                "rows_after_structure": 538,
+                "date_raw_present": 538,
+                "duplicate_groups": 10
+              },
+              "decisions": {
+                "date_conversions": {
+                  "excel_serial": 140,
+                  "format_table": 392,
+                  "unparsed": 0,
+                  "ambiguous": 6
+                },
+                "dedup_status": "applied",
+                "duplicate_groups": 10,
+                "duplicates_dropped": 10,
+                "duplicate_keep_rule": "value_present > method_match > earliest_date > smallest_row_index",
+                "similar_rows_kept_by_batch": 0,
+                "approx_duplicate_groups": {},
+                "batch_in_dedup_key": false
+              },
+              "after": {
+                "rows_final": 528,
+                "valid_iso_date_rows": 522,
+                "duplicate_primary_keys": 0
+              },
+              "evidence": [
+                "clean.csv#measure_date,row_index",
+                "rejects.csv#reject_reason=duplicate_secondary",
+                "qc_report.json#date_conversions",
+                "qc_report.json#dup_groups"
+              ],
+              "rules": "WO-05 近似重复合并并留依据；日期统一 ISO 或留空"
+            }
+          ]
+        },
+        "quality_report_reconciliation": {
+          "claims_found": 16,
+          "checked": 16,
+          "mismatch_count": 1,
+          "rows": [
+            {
+              "analyte": "TSS",
+              "metric": "rows",
+              "stated": 48.0,
+              "computed": 48.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "observed_rows",
+              "stated": 41.0,
+              "computed": 40.0,
+              "diff": -1.0,
+              "match": false,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "missing_rows",
+              "stated": 5.0,
+              "computed": 5.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "below_lod_rows",
+              "stated": 2.0,
+              "computed": 2.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "not_measured_rows",
+              "stated": 1.0,
+              "computed": 1.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "distinct_samples",
+              "stated": 24.0,
+              "computed": 24.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "TSS",
+              "metric": "mean",
+              "stated": 1200.349021,
+              "computed": 1200.349021,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "rows",
+              "stated": 48.0,
+              "computed": 48.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "observed_rows",
+              "stated": 34.0,
+              "computed": 34.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "missing_rows",
+              "stated": 14.0,
+              "computed": 14.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "below_lod_rows",
+              "stated": 8.0,
+              "computed": 8.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "COD",
+              "metric": "mean",
+              "stated": 83.77969,
+              "computed": 83.77969,
+              "diff": -0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "EC",
+              "metric": "observed_rows",
+              "stated": 39.0,
+              "computed": 39.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "EC",
+              "metric": "missing_rows",
+              "stated": 9.0,
+              "computed": 9.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "EC",
+              "metric": "not_measured_rows",
+              "stated": 4.0,
+              "computed": 4.0,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "EC",
+              "metric": "mean",
+              "stated": 542.389427,
+              "computed": 542.389427,
+              "diff": 0.0,
+              "match": true,
+              "source": "quality_report.md"
+            }
+          ],
+          "mismatches": [
+            {
+              "analyte": "TSS",
+              "metric": "observed_rows",
+              "stated": 41.0,
+              "computed": 40.0,
+              "diff": -1.0,
+              "match": false,
+              "source": "quality_report.md"
+            }
+          ],
+          "note": "声明值来自质量报告，computed 来自清洗表；不一致不代表清洗错，但必须逐条解释"
+        },
+        "independent_recompute": {
+          "rows_checked": 16,
+          "rows_passed": 16,
+          "claims_found": 16,
+          "mismatch_count": 1,
+          "recomputed_mismatch_count": 1,
+          "flag_emitted": true
+        },
+        "consistency": {
+          "status": "pass",
+          "checked": 109,
+          "passed": 109,
+          "failed": 0,
+          "report_recompute_checked": 38,
+          "report_recompute_passed": 38,
+          "cleaning_decision_checks": 16,
+          "cleaning_decision_passed": 16,
+          "negative_tests": 5,
+          "negative_blocked": 5,
+          "negative_all_blocked": true
+        }
+      }
+    ]
   }
 }

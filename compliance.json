@@ -1,24 +1,24 @@
 {
   "root": ".",
   "include_generated": false,
-  "included_files": 49,
+  "included_files": 48,
   "self_report_excluded": "compliance.json",
   "self_report_note": "计数不含本报告自身；包内文件总数 = included_files + 1",
   "excluded_generated_files": 0,
   "excluded_sample": [],
   "checks": {
     "file_count": {
-      "value": 49,
+      "value": 48,
       "limit": 50,
       "ok": true
     },
     "largest_file": {
-      "value": 100859,
+      "value": 123106,
       "limit": 512000,
       "ok": true
     },
     "total_bytes": {
-      "value": 576119,
+      "value": 710521,
       "limit": 2097152,
       "ok": true
     },
@@ -39,7 +39,7 @@
       "ok": true,
       "detail": {
         "exists": true,
-        "bytes": 14380,
+        "bytes": 15684,
         "within_8kb": false,
         "note_8kb": "8KB 是内部建议值，不是平台合规线；硬限为 500KB/文件、2MB/总量",
         "fields": [
@@ -55,7 +55,7 @@
     },
     "doc_matches_code": {
       "ok": true,
-      "checked_scripts": 15,
+      "checked_scripts": 16,
       "issues": []
     },
     "assertions": {
@@ -68,248 +68,243 @@
   "status": "pass",
   "files": [
     {
-      "file": "assertions.json",
-      "bytes": 2189,
-      "utf8": true
-    },
-    {
-      "file": "audit\\defect_log.md",
-      "bytes": 14689,
-      "utf8": true
-    },
-    {
-      "file": "audit\\scorecard.csv",
-      "bytes": 5831,
-      "utf8": true
-    },
-    {
-      "file": "baseline\\baseline_naive.py",
-      "bytes": 3988,
-      "utf8": true
-    },
-    {
       "file": "CHANGELOG.md",
-      "bytes": 14915,
-      "utf8": true
-    },
-    {
-      "file": "examples\\case-minimal\\input\\case.json",
-      "bytes": 835,
-      "utf8": true
-    },
-    {
-      "file": "examples\\case-minimal\\input\\lab_register.csv",
-      "bytes": 253,
-      "utf8": true
-    },
-    {
-      "file": "examples\\case-minimal\\input\\measurements.csv",
-      "bytes": 471,
-      "utf8": true
-    },
-    {
-      "file": "gain_report.json",
-      "bytes": 8459,
-      "utf8": true
-    },
-    {
-      "file": "GITHUB_URL.txt",
-      "bytes": 59,
-      "utf8": true
-    },
-    {
-      "file": "innovation.md",
-      "bytes": 5073,
+      "bytes": 17940,
       "utf8": true
     },
     {
       "file": "LIMITS.md",
-      "bytes": 6171,
+      "bytes": 6225,
       "utf8": true
     },
     {
       "file": "README.md",
-      "bytes": 3193,
-      "utf8": true
-    },
-    {
-      "file": "references\\notes.md",
-      "bytes": 14245,
+      "bytes": 3851,
       "utf8": true
     },
     {
       "file": "RUBRIC.md",
-      "bytes": 5986,
-      "utf8": true
-    },
-    {
-      "file": "rules\\rules.yaml",
-      "bytes": 14397,
+      "bytes": 14751,
       "utf8": true
     },
     {
       "file": "SCHEMA_ASSUMPTIONS.md",
-      "bytes": 5988,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\assertions_check.py",
-      "bytes": 8625,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\clean_pipeline.py",
-      "bytes": 100859,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\compliance_check.py",
-      "bytes": 11442,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\consistency_check.py",
-      "bytes": 12317,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\contract_guard.py",
-      "bytes": 7412,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\input_probe.py",
-      "bytes": 15557,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\io_probe.py",
-      "bytes": 9101,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\normalize.py",
-      "bytes": 13690,
-      "utf8": true
-    },
-    {
-      "file": "scripts\\schema_map.py",
-      "bytes": 10703,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\baseline_compare.py",
-      "bytes": 14741,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\build_mock_cases.py",
-      "bytes": 27397,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\confidence_report.json",
-      "bytes": 2822,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\confidence_sweep.py",
-      "bytes": 8186,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\evaluate.py",
-      "bytes": 7087,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\fault_injection.py",
-      "bytes": 18104,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\fault_report.json",
-      "bytes": 2240,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\goldless_report.json",
-      "bytes": 646,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\goldless_run.py",
-      "bytes": 4496,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\independent_recompute.py",
-      "bytes": 19065,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\independent_report.json",
-      "bytes": 48669,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\input_shapes.py",
-      "bytes": 23295,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\input_shapes_report.json",
-      "bytes": 11290,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\quality_rating.py",
-      "bytes": 9362,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\quality_report.json",
-      "bytes": 3479,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\run_selftest.py",
-      "bytes": 7845,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\schema_portability.py",
-      "bytes": 10522,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\schema_report.json",
-      "bytes": 2965,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\test_report.json",
-      "bytes": 19263,
-      "utf8": true
-    },
-    {
-      "file": "selftest\\use_cases.py",
-      "bytes": 8319,
+      "bytes": 6143,
       "utf8": true
     },
     {
       "file": "SKILL.md",
-      "bytes": 14380,
+      "bytes": 15684,
       "utf8": true
     },
     {
       "file": "SUBMISSION.md",
-      "bytes": 10537,
+      "bytes": 15490,
       "utf8": true
     },
     {
       "file": "USAGE.md",
       "bytes": 4961,
+      "utf8": true
+    },
+    {
+      "file": "assertions.json",
+      "bytes": 2189,
+      "utf8": true
+    },
+    {
+      "file": "audit/defect_log.md",
+      "bytes": 14689,
+      "utf8": true
+    },
+    {
+      "file": "audit/scorecard.csv",
+      "bytes": 5831,
+      "utf8": true
+    },
+    {
+      "file": "baseline/baseline_naive.py",
+      "bytes": 3988,
+      "utf8": true
+    },
+    {
+      "file": "examples/case-minimal/input/case.json",
+      "bytes": 835,
+      "utf8": true
+    },
+    {
+      "file": "examples/case-minimal/input/lab_register.csv",
+      "bytes": 253,
+      "utf8": true
+    },
+    {
+      "file": "examples/case-minimal/input/measurements.csv",
+      "bytes": 471,
+      "utf8": true
+    },
+    {
+      "file": "gain_report.json",
+      "bytes": 8457,
+      "utf8": true
+    },
+    {
+      "file": "innovation.md",
+      "bytes": 5247,
+      "utf8": true
+    },
+    {
+      "file": "references/notes.md",
+      "bytes": 14245,
+      "utf8": true
+    },
+    {
+      "file": "rules/rules.yaml",
+      "bytes": 15073,
+      "utf8": true
+    },
+    {
+      "file": "scripts/assertions_check.py",
+      "bytes": 8627,
+      "utf8": true
+    },
+    {
+      "file": "scripts/clean_pipeline.py",
+      "bytes": 123106,
+      "utf8": true
+    },
+    {
+      "file": "scripts/compliance_check.py",
+      "bytes": 11511,
+      "utf8": true
+    },
+    {
+      "file": "scripts/consistency_check.py",
+      "bytes": 28811,
+      "utf8": true
+    },
+    {
+      "file": "scripts/contract_guard.py",
+      "bytes": 13544,
+      "utf8": true
+    },
+    {
+      "file": "scripts/input_probe.py",
+      "bytes": 15557,
+      "utf8": true
+    },
+    {
+      "file": "scripts/io_probe.py",
+      "bytes": 9101,
+      "utf8": true
+    },
+    {
+      "file": "scripts/normalize.py",
+      "bytes": 14538,
+      "utf8": true
+    },
+    {
+      "file": "scripts/schema_map.py",
+      "bytes": 10703,
+      "utf8": true
+    },
+    {
+      "file": "selftest/baseline_compare.py",
+      "bytes": 14741,
+      "utf8": true
+    },
+    {
+      "file": "selftest/build_mock_cases.py",
+      "bytes": 29955,
+      "utf8": true
+    },
+    {
+      "file": "selftest/confidence_report.json",
+      "bytes": 2822,
+      "utf8": true
+    },
+    {
+      "file": "selftest/confidence_sweep.py",
+      "bytes": 8186,
+      "utf8": true
+    },
+    {
+      "file": "selftest/evaluate.py",
+      "bytes": 7087,
+      "utf8": true
+    },
+    {
+      "file": "selftest/fault_injection.py",
+      "bytes": 18106,
+      "utf8": true
+    },
+    {
+      "file": "selftest/fault_report.json",
+      "bytes": 2240,
+      "utf8": true
+    },
+    {
+      "file": "selftest/goldless_report.json",
+      "bytes": 646,
+      "utf8": true
+    },
+    {
+      "file": "selftest/goldless_run.py",
+      "bytes": 5185,
+      "utf8": true
+    },
+    {
+      "file": "selftest/independent_recompute.py",
+      "bytes": 20281,
+      "utf8": true
+    },
+    {
+      "file": "selftest/independent_report.json",
+      "bytes": 48669,
+      "utf8": true
+    },
+    {
+      "file": "selftest/input_shapes.py",
+      "bytes": 23301,
+      "utf8": true
+    },
+    {
+      "file": "selftest/input_shapes_report.json",
+      "bytes": 11290,
+      "utf8": true
+    },
+    {
+      "file": "selftest/quality_rating.py",
+      "bytes": 15929,
+      "utf8": true
+    },
+    {
+      "file": "selftest/quality_report.json",
+      "bytes": 60674,
+      "utf8": true
+    },
+    {
+      "file": "selftest/run_selftest.py",
+      "bytes": 7845,
+      "utf8": true
+    },
+    {
+      "file": "selftest/schema_portability.py",
+      "bytes": 10522,
+      "utf8": true
+    },
+    {
+      "file": "selftest/schema_report.json",
+      "bytes": 2965,
+      "utf8": true
+    },
+    {
+      "file": "selftest/test_report.json",
+      "bytes": 19935,
+      "utf8": true
+    },
+    {
+      "file": "selftest/use_cases.py",
+      "bytes": 8321,
       "utf8": true
     }
   ]

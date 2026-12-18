@@ -352,7 +352,7 @@ CASE_JSON_BASE = {
 CONTRACT_FIELDS_STYLE = {
     "fields": [
         {"name": "case_id", "type": "string", "required": True},
-        {"name": "status", "type": "string", "required": True, "enum": ["ok", "partial", "fail"]},
+        {"name": "status", "type": "string", "required": True, "enum": ["ok", "partial", "failed"]},
         {"name": "outputs", "type": "object", "required": True},
         {
             "name": "rows",
@@ -374,7 +374,7 @@ CONTRACT_SCHEMA_STYLE = {
     "required": ["case_id", "status", "outputs", "rows", "columns", "findings"],
     "properties": {
         "case_id": {"type": "string"},
-        "status": {"type": "string", "enum": ["ok", "partial", "fail"]},
+        "status": {"type": "string", "enum": ["ok", "partial", "failed"]},
         "outputs": {"type": "object"},
         "rows": {
             "type": "object",
@@ -450,6 +450,9 @@ def write_case(
     golden = raw[raw["analyte_norm"] != ""].copy()
     golden = golden.sort_values("_is_dup", kind="mergesort")
     golden = golden.drop_duplicates(subset=["sample_id_norm", "analyte_norm", "replicate_norm"], keep="first")
+    # v0.8.5：超量程是可解析数值触发的量程失败，missing_level 统一记 invalid_range
+    # （旧金标准沿用 observed，会与新口径不一致）。
+    golden.loc[golden["status_expect"] == "invalid_range", "level_true"] = "invalid_range"
 
     raw_all = raw_all.sample(frac=1.0, random_state=spec["seed"] + 1).reset_index(drop=True)
 
@@ -499,6 +502,8 @@ def write_case(
     (input_dir / "data_dictionary.md").write_text(spec["dictionary_md"], encoding="utf-8")
     (input_dir / "qc_rules.md").write_text(spec["qc_md"], encoding="utf-8")
     (input_dir / "work_order.md").write_text(spec["work_order_md"], encoding="utf-8")
+    if spec.get("quality_report_md"):
+        (input_dir / "quality_report.md").write_text(spec["quality_report_md"], encoding="utf-8")
 
     # ---------- 金标准落盘 ----------
     register_norm_ids = {sample_id_norm(v) for v in register["sample_id"]}
@@ -603,6 +608,77 @@ WORK_ORDER_MD = """# 清洗工单
 """
 
 
+QUALITY_REPORT_CASE01 = """# 数据质量报告（case-01-normal，合成夹具）
+
+| analyte | metric | value |
+|-|-|-|
+| TSS | rows | 48 |
+| TSS | observed_rows | 40 |
+| TSS | missing_rows | 5 |
+| TSS | below_lod_rows | 2 |
+| TSS | not_measured_rows | 1 |
+| TSS | distinct_samples | 24 |
+| TSS | mean | 1202.428897 |
+| COD | rows | 48 |
+| COD | observed_rows | 41 |
+| COD | missing_rows | 7 |
+| COD | below_lod_rows | 3 |
+| COD | not_measured_rows | 2 |
+| COD | mean | 98.008249 |
+| PB | observed_rows | 39 |
+| PB | missing_rows | 9 |
+| PB | below_lod_rows | 6 |
+| PB | distinct_samples | 24 |
+| PB | mean | 516.115331 |
+"""
+
+QUALITY_REPORT_CASE02 = """# 数据质量报告（case-02-boundary，合成夹具）
+
+| analyte | metric | value |
+|-|-|-|
+| TSS | rows | 12 |
+| TSS | observed_rows | 9 |
+| TSS | missing_rows | 1 |
+| TSS | below_lod_rows | 1 |
+| TSS | not_measured_rows | 0 |
+| TSS | distinct_samples | 6 |
+| TSS | mean | 72.726969 |
+| COD | rows | 12 |
+| COD | observed_rows | 11 |
+| COD | missing_rows | 1 |
+| COD | below_lod_rows | 0 |
+| COD | mean | 1890.664987 |
+| EC | observed_rows | 9 |
+| EC | missing_rows | 3 |
+| EC | not_measured_rows | 3 |
+| EC | mean | 684.22169 |
+"""
+
+# case-03-fault 故意把 TSS observed_rows 写成 41（清洗表重算为 40）：
+# 用于在三固定案例里同时验证"对得上"与"对不上必须逐条列出并进 flags"两条路径。
+QUALITY_REPORT_CASE03 = """# 数据质量报告（case-03-fault，合成夹具，含 1 处声明值偏差）
+
+| analyte | metric | value |
+|-|-|-|
+| TSS | rows | 48 |
+| TSS | observed_rows | 41 |
+| TSS | missing_rows | 5 |
+| TSS | below_lod_rows | 2 |
+| TSS | not_measured_rows | 1 |
+| TSS | distinct_samples | 24 |
+| TSS | mean | 1200.349021 |
+| COD | rows | 48 |
+| COD | observed_rows | 34 |
+| COD | missing_rows | 14 |
+| COD | below_lod_rows | 8 |
+| COD | mean | 83.77969 |
+| EC | observed_rows | 39 |
+| EC | missing_rows | 9 |
+| EC | not_measured_rows | 4 |
+| EC | mean | 542.389427 |
+"""
+
+
 def build_suite(out_dir: Path) -> list[dict]:
     specs = [
         {
@@ -632,6 +708,7 @@ def build_suite(out_dir: Path) -> list[dict]:
             "dictionary_md": DICTIONARY_MD,
             "qc_md": QC_MD,
             "work_order_md": WORK_ORDER_MD,
+            "quality_report_md": QUALITY_REPORT_CASE01,
         },
         {
             "case_id": "case-02-boundary",
@@ -662,6 +739,7 @@ def build_suite(out_dir: Path) -> list[dict]:
             "dictionary_md": DICTIONARY_MD,
             "qc_md": QC_MD,
             "work_order_md": WORK_ORDER_MD,
+            "quality_report_md": QUALITY_REPORT_CASE02,
         },
         {
             "case_id": "case-03-fault",
@@ -690,6 +768,7 @@ def build_suite(out_dir: Path) -> list[dict]:
             "dictionary_md": DICTIONARY_MD,
             "qc_md": QC_MD,
             "work_order_md": WORK_ORDER_MD,
+            "quality_report_md": QUALITY_REPORT_CASE03,
         },
     ]
 

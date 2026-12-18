@@ -92,7 +92,7 @@ def s1_blocked(checks: list[dict]) -> None:
         {
             "id": "S1",
             "name": "只有图片无法解析 -> fail 而不是 0 行冒充",
-            "pass": res.get("status") in {"fail", "partial"}
+            "pass": res.get("status") in {"failed", "partial"}
             and res.get("extraction", {}).get("blocked") is True
             and any(f.get("code") == "input_format_unreadable" for f in res.get("findings", [])),
             "evidence": {"status": res.get("status"), "findings": res.get("findings"), "extraction": res.get("extraction")},
@@ -394,7 +394,7 @@ def s8_delimiter_guard(checks: list[dict]) -> None:
         {
             "id": "S8",
             "name": "分隔符错导致单列 -> 报 fail/partial 并留痕，不按单列静默清洗",
-            "pass": res.get("status") in {"fail", "partial"}
+            "pass": res.get("status") in {"failed", "partial"}
             and (
                 ext.get("blocked")
                 or ext.get("confidence", 1.0) < 0.6
@@ -523,7 +523,7 @@ def s11_utf16(checks: list[dict]) -> None:
     (junk / "input" / "measurements.csv").write_bytes(bytes(range(256)) * 20)
     case_json(junk / "input" / "case.json", "S11d")
     _code, res_junk = run_pipeline(junk / "input", junk / "out")
-    junk_ok = res_junk.get("status") == "fail"
+    junk_ok = res_junk.get("status") == "failed"
     observed["S11d_binary_junk"] = {"status": res_junk.get("status"), "ok": junk_ok}
 
     checks.append(

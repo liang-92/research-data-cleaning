@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -52,10 +53,11 @@ def scan_scripts() -> list[dict]:
     return hits
 
 
-def pick_case() -> Path | None:
-    if not FIXTURES.exists():
+def pick_case(base: Path | None = None) -> Path | None:
+    base = base or FIXTURES
+    if not base.exists():
         return None
-    for candidate in sorted(FIXTURES.iterdir()):
+    for candidate in sorted(base.iterdir()):
         if candidate.is_dir() and (candidate / "input").is_dir():
             return candidate
     return None
@@ -68,6 +70,19 @@ def main(argv: list[str] | None = None) -> int:
 
     hits = scan_scripts()
     case = pick_case()
+    tmp_fixtures: Path | None = None
+    if case is None:
+        # 干净解压目录没有夹具时现场生成到临时目录，保证不依赖旧工作区路径。
+        tmp_fixtures = Path(tempfile.mkdtemp(prefix="a_goldless_fixtures_"))
+        subprocess.run(
+            [PY, str(HERE / "build_mock_cases.py"), "--out", str(tmp_fixtures)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        case = pick_case(tmp_fixtures)
 
     run_info: dict = {"case": None, "status": None, "rows": None, "result_exists": False}
     if case is not None:
@@ -123,6 +138,8 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    if tmp_fixtures is not None:
+        shutil.rmtree(tmp_fixtures, ignore_errors=True)
     return 0 if passed == len(checks) else 1
 
 

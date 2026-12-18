@@ -47,8 +47,10 @@ def _to_float(text: str) -> float | None:
 def parse_value(raw: str, analyte_cfg: dict, missing_cfg: dict) -> ValueResult:
     """把原始字串解析成数值 + 缺失级别。
 
-    判定顺序严格按 missing_resolution_order：
-    below_lod -> not_measured -> entry_missing -> true_zero
+    判定顺序按 missing_resolution_order：
+    below_lod -> not_measured -> entry_missing -> true_zero。
+    正的可解析数值（如 9999）不默认当缺失哨兵，而是先进入数值解析，
+    再由 clean_pipeline 按 analyte.valid_range 判 invalid_range。
     """
     result = ValueResult()
     text = "" if raw is None else str(raw)
@@ -60,6 +62,21 @@ def parse_value(raw: str, analyte_cfg: dict, missing_cfg: dict) -> ValueResult:
     not_tokens = {t.strip().lower() for t in not_cfg.get("tokens", []) if str(t).strip()}
     entry_cfg = missing_cfg.get("entry_missing", {})
     entry_tokens = {t.strip().lower() for t in entry_cfg.get("tokens", []) if str(t).strip()}
+    # 正的可解析数值默认不是缺失哨兵：必须先进入数值解析与量程判定。
+    # 若某业务确实要用 9999 之类的正数当哨兵，必须在 rules.yaml 的
+    # entry_missing.positive_numeric_tokens 里显式声明并写明依据。
+    positive_numeric_tokens = {
+        t.strip().lower() for t in entry_cfg.get("positive_numeric_tokens", []) if str(t).strip()
+    }
+
+    def is_entry_missing_token(token: str) -> bool:
+        low = token.strip().lower()
+        if not low or low not in entry_tokens:
+            return False
+        numeric = _to_float(low)
+        if numeric is not None and numeric > 0 and low not in positive_numeric_tokens:
+            return False
+        return True
 
     # 0) 复合标记冲突：同一个格子里出现两套以上互斥标记（"ND/-999"、"<0.02;missing"）。
     # 单靠"先到先得"会让书写顺序决定判定结果，这里改成显式优先级：
@@ -74,7 +91,7 @@ def parse_value(raw: str, analyte_cfg: dict, missing_cfg: dict) -> ValueResult:
             hits.add("below_lod")
         if part in not_tokens:
             hits.add("not_measured")
-        if part in entry_tokens:
+        if is_entry_missing_token(part):
             hits.add("entry_missing")
     if len(hits) > 1:
         order = {"below_lod": 0, "not_measured": 1, "entry_missing": 2}
@@ -113,9 +130,8 @@ def parse_value(raw: str, analyte_cfg: dict, missing_cfg: dict) -> ValueResult:
         result.flags.append("not_measured_token")
         return result
 
-    # 3) 录入缺失（含哨兵值 -999 / 9999）
-    entry_cfg = missing_cfg.get("entry_missing", {})
-    if stripped == "" or stripped.lower() in {t.strip().lower() for t in entry_cfg.get("tokens", [])}:
+    # 3) 录入缺失（负数哨兵 -999 / -9999 等；正数可解析值不默认当缺失）
+    if stripped == "" or is_entry_missing_token(stripped):
         result.level = "entry_missing"
         result.flags.append("entry_missing_token")
         return result

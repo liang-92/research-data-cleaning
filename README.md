@@ -33,8 +33,9 @@ python scripts/compliance_check.py --root .
 |-|-|
 | clean.csv | 清洗后数据，含原值、标准值、缺失级别、行级状态 |
 | rejects.csv | 被剔除的行与原因 |
-| qc_report.json | 字段级缺失率、四级缺失计数、异常与重复明细、单位换算、跨表未匹配 |
-| consistency.json | 报告数字与结果表逐项比对的结果 |
+| qc_report.json | 字段级缺失率、四级缺失计数、异常与重复明细、单位换算、跨表未匹配；`cleaning_decisions` 五类清洗 before/after 汇总 |
+| decisions.csv | 逐行清洗决策明细（22 列，含 before/after、决策原因与 final_decision） |
+| consistency.json | 报告数字与结果表逐项比对 + 质量报告声明独立重算 + 五类决策核对的结果 |
 | schema.json | 编码、分隔符、BOM、列头单位的探测记录 |
 | manifest.json | 输入与规则的 sha256、依赖版本、种子、输出清单 |
 | run.jsonl | 每步一行日志（时间戳只在这里） |
@@ -54,10 +55,12 @@ python selftest/build_mock_cases.py     # 生成三套夹具（合成数据）+ 
 python selftest/run_selftest.py         # 3 夹具 × 3 次 = 9 次
 python selftest/fault_injection.py      # 11 个异常场景
 python selftest/baseline_compare.py     # 与 naive 基线对比
+python selftest/quality_rating.py       # 加载/不加载 Skill 质量对照 + 五类清洗审计 + 负例
+python scripts/consistency_check.py --output-dir <运行目录> --negative-test
 ```
 
-当前结果：自测 9/9 通过、异常场景 11/11 通过、值正确率 1.0、缺失分级正确率 1.0。
-详见 `selftest/test_report.json`、`selftest/fault_report.json`、`gain_report.json`。
+当前结果：自测 9/9 通过、异常场景 11/11 通过、值正确率 1.0、缺失分级正确率 1.0；质量报告声明 50/50 条重算通过（1 处故意偏差被 flags 识别）、一致性每例 113/109/109 条通过、负例 15/15 拦截。
+详见 `selftest/test_report.json`、`selftest/fault_report.json`、`selftest/quality_report.json`、`gain_report.json`。
 
 ## 目录
 

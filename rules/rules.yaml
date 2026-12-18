@@ -226,13 +226,20 @@ missing_tokens:
     tokens: ["NM", "nm", "未测", "未检测", "-", "--", "not measured", "NOT_MEASURED"]
     level: "not_measured"
   entry_missing:
-    tokens: ["", " ", "  ", "NA", "N/A", "na", "n/a", "NULL", "null", "None", "?", "-999", "-999.0", "-9999", "9999", "#N/A", "nan", "NaN"]
+    tokens: ["", " ", "  ", "NA", "N/A", "na", "n/a", "NULL", "null", "None", "?", "-999", "-999.0", "-9999", "#N/A", "nan", "NaN"]
     level: "entry_missing"
+    # 正的可解析数值默认不是缺失哨兵：9999 会先解析成数值，再由 analytes.*.valid_range
+    # 判为 invalid_range（qc_flags 同时记 invalid_range|out_of_range，原始值留在 value_raw）。
+    # 若确有必要把正数当哨兵，只能显式列到这里，并在下方 basis 写明业务依据，
+    # 禁止把正数悄悄塞回 tokens 里，否则会把极端有效观测误当缺失。
+    positive_numeric_tokens: []
+    positive_numeric_policy: "parseable_positive_numbers_go_to_valid_range_check"
+    basis: "9999 不是本任务声明的缺失哨兵；对可解析数值必须先做量程判定。"
   true_zero:
     rule: "parsed numeric == 0 and analyte.zero_is_valid is true"
     level: "true_zero"
 
-# 判定顺序（先匹配字符串词表，再按数值与规则判定）
+# 判定顺序（先匹配字符串词表，再按数值与规则判定；正数不因旧词表跳过数值解析）
 missing_resolution_order: ["below_lod", "not_measured", "entry_missing", "true_zero"]
 
 # 低于检出限的替代值：默认关闭。

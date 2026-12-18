@@ -91,7 +91,7 @@ def check_missing_level_enum() -> dict:
 def check_status_enum() -> dict:
     r = _run("sample_id,analyte,value_raw,unit_raw\nS-1,COD,12.5,mg/L\n")
     st = r["result"].get("status")
-    return {"ok": st in {"ok", "partial", "fail"}, "detail": f"status={st}"}
+    return {"ok": st in {"ok", "partial", "failed"}, "detail": f"status={st}"}
 
 
 def check_utf16_readable() -> dict:

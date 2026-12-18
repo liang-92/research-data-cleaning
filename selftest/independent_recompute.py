@@ -142,9 +142,29 @@ def _token_list(section) -> list:
     return section or []
 
 
-def classify(raw: str, analyte_cfg: dict | None, tokens: dict) -> tuple[str, float | None]:
-    """四态判定，顺序与 rules 的 missing_resolution_order 一致：
-    below_lod -> not_measured -> entry_missing -> true_zero/observed。
+def _range_violation(value: float, analyte_cfg: dict, unit_text: str) -> bool:
+    """只在单位可确认是 canonical（或空单位）时按 valid_range 判超量程。"""
+    canonical = str(analyte_cfg.get("canonical_unit", "")).strip().lower()
+    unit_low = str(unit_text or "").strip().lower()
+    if unit_low and unit_low != canonical:
+        return False
+    lo, hi = analyte_cfg.get("valid_range", [None, None])
+    try:
+        lo = None if lo is None else float(lo)
+        hi = None if hi is None else float(hi)
+    except (TypeError, ValueError):
+        return False
+    return (lo is not None and value < lo) or (hi is not None and value > hi)
+
+
+def classify(
+    raw: str,
+    analyte_cfg: dict | None,
+    tokens: dict,
+    unit_raw: str = "",
+) -> tuple[str, float | None]:
+    """五态判定，顺序与 rules 的 missing_resolution_order 一致：
+    below_lod -> not_measured -> entry_missing -> invalid_range -> true_zero/observed。
     """
     text = "" if raw is None else str(raw).strip()
     low = text.lower()
@@ -162,7 +182,9 @@ def classify(raw: str, analyte_cfg: dict | None, tokens: dict) -> tuple[str, flo
     if low in notm:
         return "not_measured", None
 
-    if text == "" or low in entry:
+    # 正的可解析数值不默认当缺失哨兵，和 normalize.py 保持同一口径。
+    positive_number = bool(NUM_RE.match(text) and float(text) > 0)
+    if text == "" or (low in entry and not positive_number):
         return "entry_missing", None
 
     # 值里夹带单位："18.460206 ug/L"。先剥单位再判数值，
@@ -171,16 +193,22 @@ def classify(raw: str, analyte_cfg: dict | None, tokens: dict) -> tuple[str, flo
     if m_unit:
         text_num = m_unit.group(1)
         val = float(text_num)
+        if val == 0 and analyte_cfg.get("zero_is_valid", None) is False:
+            return "below_lod", None
+        if _range_violation(val, analyte_cfg, m_unit.group(2)):
+            return "invalid_range", val
         if val == 0:
-            return ("below_lod", None) if analyte_cfg.get("zero_is_valid", None) is False else ("true_zero", 0.0)
+            return "true_zero", 0.0
         return "observed", val
 
     if NUM_RE.match(text):
         val = float(text)
+        zero_flag = analyte_cfg.get("zero_is_valid", None)
+        if val == 0 and zero_flag is False:
+            return "below_lod", None
+        if _range_violation(val, analyte_cfg, unit_raw):
+            return "invalid_range", val
         if val == 0:
-            zero_flag = analyte_cfg.get("zero_is_valid", None)
-            if zero_flag is False:
-                return "below_lod", None
             return "true_zero", 0.0
         return "observed", val
 
@@ -247,7 +275,7 @@ def compare_case(case_dir: Path, clean_path: Path, rules: dict) -> dict:
             continue
 
         cfg = analytes.get(analyte)
-        klass, val = classify(raw_row.get("value_raw", ""), cfg, tokens)
+        klass, val = classify(raw_row.get("value_raw", ""), cfg, tokens, raw_row.get("unit_raw", ""))
 
         pipe_level = (clean.get("missing_level") or "").strip()
         pipe_value = to_float(clean.get("value"))
@@ -275,6 +303,7 @@ def compare_case(case_dir: Path, clean_path: Path, rules: dict) -> dict:
             "not_measured": "not_measured",
             "unmapped": "not_measured",
             "entry_missing": "entry_missing",
+            "invalid_range": "invalid_range",
             "true_zero": "true_zero",
             # 独立实现内部用 observed 表示"有观测值"；管线现在也显式输出 observed。
             # 两边口径已统一为五态，不再用空串表示 observed。

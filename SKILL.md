@@ -10,12 +10,12 @@ description: 清洗带编码、单位、缺失、重复、跨表故障的科研�
 ```
 python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --rules rules/rules.yaml
 # 参数：--input-dir 输入目录（csv/tsv/txt/xlsx 或 pdf/图片，自动探测）｜--output-dir 输出目录｜--rules 规则文件
-# 产物：/app/output/{clean.csv, rejects.csv, qc_report.json, schema.json, manifest.json, run.jsonl, result.json}
+# 产物：/app/output/{clean.csv, rejects.csv, decisions.csv, qc_report.json, schema.json, manifest.json, rules_snapshot.yaml, run.jsonl, result.json}（共 9 个）
 ```
 
 依赖：`pandas>=2.2,<4`、`PyYAML>=6`（pandas 2.2.3 与 3.1.2 各跑过全量自测；3.x 的 str dtype 缺失值不再是 "nan" 字符串，文本统计与排序统一走 `text_series()`）。
 
-跑完先看 `result.json` 的 `status` 与 `flags`：`status=ok` 且 `flags` 里只有 `do_not_impute:on`、`stat_lower:off` 属正常；出现 `schema_low_confidence`、`unmapped_tokens`、`quality_report_mismatch` 时按 `qc_report.json` 对应段落核对。`status=fail` 表示输入不是可读表格（PDF/图片抽取也没成功），
+跑完先看 `result.json` 的 `status` 与 `flags`：`status=ok` 且 `flags` 里只有 `do_not_impute:on`、`stat_lower:off` 属正常；出现 `schema_low_confidence`、`unmapped_tokens`、`quality_report_mismatch` 时按 `qc_report.json` 对应段落核对。`status=failed` 表示输入不是可读表格（PDF/图片抽取也没成功）或输出契约要求的失败出口，result.json 仍按 `case.json` 的 `output_contract` 补齐必填字段与合法枚举（ok/partial/failed）；
 
 输入是 PDF 或扫描图时会自动走抽取（pdf-text-tool → pdftotext → pypdf/PyMuPDF，取不到文本层再走 OCR）。走了哪条路、抽到几行几列、置信度多少，全写在 `result.json` 的 `extraction` 段。
 
@@ -48,7 +48,7 @@ python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --r
 2. 读 `data_dictionary.md` 与 `qc_rules.md`：把字段语义、单位、检出限、量程落到 `rules/rules.yaml`。**不允许跳过这一步直接写通用脚本**——规则没落盘，后面所有判断都无依据。
 3. 探测：单文件用 `python scripts/io_probe.py --path <file>`（编码/分隔符/BOM/列数，不假设 UTF-8+逗号）；目录级形态（csv/pdf/xlsx）由 `scripts/input_probe.py` 在主管线内自动完成。
 4. 跑主管线（形态探测与抽取也在这一步内部完成）：`python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --rules rules/rules.yaml`。
-5. 一致性回读：`python scripts/consistency_check.py --output-dir /app/output --rules rules/rules.yaml`。把报告里的每个数字从 clean.csv 重算一遍，不一致返回非零。
+5. 一致性回读：`python scripts/consistency_check.py --output-dir /app/output --rules rules/rules.yaml`。把报告里的每个数字从 clean.csv 重算一遍，逐行核对 `decisions.csv` 与 `qc_report.cleaning_decisions`，并对质量报告声明值独立重算；不一致返回非零。负例自证可加 `--negative-test`（5 类定向篡改应全部被拦）。
 6. 契约校验：`python scripts/contract_guard.py --case /input/case.json --result /app/output/result.json`。缺字段或类型不符返回 2。
 7. 包合规：`python scripts/compliance_check.py --root <包根>`。文件数、体积、文本性、凭证、frontmatter。
 8. 4/5/6 全过才把 status 当 `ok`，否则按"失败与降级"处理。
@@ -59,13 +59,14 @@ python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --r
 |-|-|
 | clean.csv | 清洗后数据，保留 `row_index` 原始行号、`value_raw` 原值、`value` 标准单位值、`missing_level`、`qc_flags`、`status` |
 | rejects.csv | 被剔除的行及原因（structural_note_row / empty_row / duplicate_secondary） |
-| qc_report.json | 字段级缺失率、四级缺失计数、异常组、重复组与去重键、单位换算行数、日期转换计数、跨表未匹配两侧清单、`report_vs_clean` 对账、`unmapped_tokens` 台账 |
+| qc_report.json | 字段级缺失率、四级缺失计数、异常组、重复组与去重键、单位换算行数、日期转换计数、跨表未匹配两侧清单、`report_vs_clean` 对账、`unmapped_tokens` 台账；`cleaning_decisions` 按五类清洗处理给出 before/after 汇总账 |
+| decisions.csv | 逐行清洗决策表（唯一 `decision_id`，22 列）：主键归一前后、值 before/after、缺失分级、单位换算、异常处置、日期归一、去重与 `final_decision`，并给出决策原因 |
 | schema.json | 编码/分隔符/BOM 探测结果、列名映射命中率、表头拆出的单位 |
 | manifest.json 等 4 个 | 输入与规则 sha256、依赖版本、逐步日志、规则快照、契约化汇总 result.json |
 
 `result.json` 另有 `input_inventory` 段：表头原文与列数、每列出现过的非数值 token 及频次、单位字符串集合、分隔符判定结果、行列数。这一段不做任何归一化，用途是让读者核对"系统确实读到了这些输入"，即使清洗规则判错也能看出输入形态没被漏读。
 
-`missing_level` 六态显式枚举，**只表达缺失程度，不混其他维度**：`observed`（有观测值）/ `true_zero`（真零）/ `below_lod`（低于检出限）/ `not_measured`（未测）/ `entry_missing`（录入缺失）/ `unknown`（无法判定）。除 `unknown` 外五态必须非空；`unknown` 只用于判不出来的行，不允许用空串顶替。**各态不得合并**。
+`missing_level` 显式枚举，**只表达缺失程度，不混其他维度**：`observed`（有观测值）/ `true_zero`（真零）/ `below_lod`（低于检出限）/ `not_measured`（未测）/ `entry_missing`（录入缺失）/ `unknown`（无法判定）/ `invalid_range`（可解析数值但超出量程，保留原值并标 `qc_flags=invalid_range|out_of_range` 供复核，不当作缺失哨兵）。除 `unknown` 外各态必须非空；`unknown` 只用于判不出来的行，不允许用空串顶替。**各态不得合并**。
 
 另有两列记录性质而非缺失程度：`unit_status`（`ok`/`unresolved`/`incompatible`）表达单位能否换算，`outlier_action`（`retain`/`cap`/`exclude`/空）表达异常值的处置。单位无法识别时 `missing_level` 保持 `observed`，只在 `unit_status=unresolved` 与 `qc_flags` 里体现——不要把它写成 `unknown`，否则下游按缺失过滤会把"单位问题"当"缺失"处理。
 
@@ -81,14 +82,14 @@ python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --r
 | 情形 | 处置 |
 |-|-|
 | 空表（只有表头） | status=`partial`，findings 加 `empty_input_table`，输出空表与说明，等待补数据 |
-| 输入是 PDF/图片且抽取失败 | status=`fail`，findings 加 `input_format_unreadable`，`extraction` 段列出尝试过的工具；不输出空表冒充结果 |
+| 输入是 PDF/图片且抽取失败 | status=`failed`，findings 加 `input_format_unreadable`，`extraction` 段列出尝试过的工具；不输出空表冒充结果；失败出口同样按 output_contract 补齐必填字段与合法枚举 |
 | 抽取成功但置信度 < 0.6 | 照常产出，`extraction.notes` 提示表头与列切分可能不准，需人工核对 `_extracted/` |
 | 单指标全列缺失 | 不中断；该指标全部标 `entry_missing`，缺失率反映真实值 |
-| 编码乱码 / 二进制污染 | io_probe 尝试 BOM 与候选编码；仍不可解析则 status=`fail`，run.jsonl 记 `pipeline_error`，result.json 仍保持合法 |
+| 编码乱码 / 二进制污染 | io_probe 尝试 BOM 与候选编码；仍不可解析则 status=`failed`，run.jsonl 记 `pipeline_error`，result.json 仍保持合法 |
 | UTF-16 文本（Excel 导出「Unicode 文本」） | 先看 BOM（`FF FE`/`FE FF`）按 UTF-16 解；无 BOM 但 NUL 在奇位或偶位呈规律分布，同样按 UTF-16 处理。只有真二进制才判 `binary_content`，不因为"含 NUL"就误杀最该洗的一类输入 |
 | 单位无法识别（如 mg/kg dw） | 该行 `status=excluded_unit`、`qc_flags=unit_unknown\|unit_unresolved`，`missing_level` 保持 `observed`，`unit_status=unresolved`，不参与统计，不做猜测换算。`value` 必须留空（填原值会被下游当成已换算值，是量纲错误），但 `value_display` 回填原文与单位，形如 `47.199164 mg/kg dw（unit_unresolved，未换算）`——行在、原值在、原因在，"没值"和"单位不认识"不能看起来一样 |
 | 表头完全无法识别 | 不猜 key，全部行保留并标 `unknown_analyte\|dedup_skipped_key_unresolved`；`result.json.flags` 出现 `dedup_skipped_key_unresolved:approx_duplicate_groups=N,rows=M`，`qc_report.dedup_status=skipped_key_unresolved`，近似重复组只报量级不删行 |
-| 分隔符识别不出（全角标点等） | `status=fail`，`extraction.recovery` 给三个口子：首选 `--delimiter-hex FF1B`（码位，不受终端编码影响）、其次 `--delimiter '；'`、或 `--single-column-ok`（表本来就是单列时） |
+| 分隔符识别不出（全角标点等） | `status=failed`，`extraction.recovery` 给三个口子：首选 `--delimiter-hex FF1B`（码位，不受终端编码影响）、其次 `--delimiter '；'`、或 `--single-column-ok`（表本来就是单列时） |
 | 合法单列表（长表/键值对/日志） | 加 `--single-column-ok` 放行；不加会被守卫拦住，这是有意的保守选择 |
 | 单位写在列名里 | 拆列名得到列级单位；只有与指标量纲兼容时才采用，否则回退默认单位并标 `header_unit_inapplicable`（避免把 pH 判成单位不兼容） |
 | 主键冲突 / 日期歧义 | 冲突记入 `qc_report.key_normalization_conflicts` 并按去重优先级保留一条；日期歧义保留原值、标 `date_ambiguous`、不猜 |
@@ -100,15 +101,16 @@ python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --r
 
     python selftest/build_mock_cases.py --out ../_evidence/fixtures_A  # 首次运行先造夹具：一条命令、种子固定、可复现，不依赖任何外部数据
     python selftest/run_selftest.py        # 3 夹具 × 3 次，要求 9/9、值准确率与四态准确率 1.0
-    python selftest/fault_injection.py     # 10 类故障，要求 10/10
+    python selftest/fault_injection.py     # 11 类故障，要求 11/11（空表、仅表头、编码、主键冲突、日期不可解析等）
     python selftest/input_shapes.py        # 11 项：图片 fail / PDF 抽表 / xlsx 抽表 / 跨表单位千倍 / 相似不同批 / 报告对账 / 异常三选一 / 分隔符单列必须拦 / 分隔符三种写法 / case.json 宽松读 / UTF-16 中文明清
     python selftest/schema_portability.py  # 四类表头与哨兵变体 11 条断言，含"非检出 value 全 NULL、无 0 污染"
-    python selftest/independent_recompute.py  # 不复用主代码的第二实现，逐键比对四态
+    python selftest/independent_recompute.py  # 不复用主代码的第二实现，逐键比对四态（3540 键 0 差异）
+    python selftest/quality_rating.py      # 加载/不加载 Skill 质量对照 + 五类清洗审计 + 质量报告重算与负例
     python selftest/goldless_run.py        # 确认主链路不依赖 gold/truth，删掉金标准也照常产出
     python selftest/confidence_sweep.py    # 置信度三点实跑（0.55/0.60/0.65），验证触发、字段、status 联动
     python scripts/assertions_check.py      # 把本文所有"不产出/仅/必须/一律"逐条对账，7/7
 
-全部返回 0 才算这一版可用。`baseline_compare.py` 用于和 naive 基线对照，`quality_rating.py` 给四项质量分。数值口径见 `references/`，脚本明细见 `USAGE.md`。
+全部返回 0 才算这一版可用。`baseline_compare.py` 用于和 naive 基线对照，`quality_rating.py` 给四项质量分并输出 `cleaning_audit`（五类 before/after、50/50 声明值重算、15/15 负例拦截）。完整五维差距审计与公开来源调研记录见 `RUBRIC.md`。数值口径见 `references/`，脚本明细见 `USAGE.md`。
 
 ## 保守模式与置信度
 
@@ -126,7 +128,7 @@ python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --r
 
 **review 与置信度同源。** 拉低 conf 的那几项，就是 `requires_review` 里出现的那几项，每条带 `source` 写明是哪一维。早先 review 只收"未映射列"，于是 conf=0.55 的例子里 review 只有 1 条，读的人会以为 0.55 只对应一个问题——两套逻辑各说各话比不写更误导。
 
-**入口兜底。** `main` 外层有 try/except：任何未捕获异常都落一份最小 `result.json`（`status=fail`、`findings.code=uncaught_exception`、`errors_detail.trace` 前 20 行），退出码 0。"崩了也要留证"是结构保证，不靠人记得每个函数都初始化——上一版就是初始化顺序错了导致一个字节都没写出来。自证方式：设 `CLEAN_FORCE_BOOT_FAIL=1` 跑一次，能看到兜底产物。
+**入口兜底。** `main` 外层有 try/except：任何未捕获异常都落一份最小 `result.json`（`status=failed`、`findings.code=uncaught_exception`、`errors_detail.trace` 前 20 行），退出码 0。"崩了也要留证"是结构保证，不靠人记得每个函数都初始化——上一版就是初始化顺序错了导致一个字节都没写出来。自证方式：设 `CLEAN_FORCE_BOOT_FAIL=1` 跑一次，能看到兜底产物。
 
 `requires_review` 非空时对外 `status` 一律是 `partial`，不会报 `ok`。`ok` 只留给"该做的都做了且无保留"。
 

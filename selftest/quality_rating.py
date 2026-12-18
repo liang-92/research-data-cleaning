@@ -38,6 +38,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pandas as pd
@@ -46,7 +47,57 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "selftest" / "fixtures"
 if not FIXTURES.exists():
     FIXTURES = ROOT.parent / "_evidence" / "fixtures_A"
-OUT = ROOT / "selftest" / "quality_runs"
+if not (FIXTURES / "case-01-normal" / "input" / "quality_report.md").exists():
+    # 旧夹具目录可能缺少本版新增的 quality_report.md；视为不可用，主流程会现场重建
+    FIXTURES = ROOT / "selftest" / "fixtures_missing_sentinel"
+FIVE_CLASSES = [
+    "01_encoding_and_structure",
+    "02_key_normalization_and_alignment",
+    "03_missing_level_classification",
+    "04_unit_range_and_outlier",
+    "05_date_normalization_and_dedup",
+]
+
+
+def recompute_claims(out_dir: Path) -> dict:
+    """独立重算 report_vs_clean 声明值（从 clean.csv，不读 qc.computed）。"""
+    clean = pd.read_csv(out_dir / "clean.csv", dtype=str, keep_default_na=False)
+    qc = json.loads((out_dir / "qc_report.json").read_text(encoding="utf-8"))
+    rec = qc.get("report_vs_clean") or {}
+    checked = 0
+    passed = 0
+    mismatches = 0
+    for row in rec.get("rows") or []:
+        grp = clean[clean["analyte_norm"].str.upper() == str(row.get("analyte", "")).upper()]
+        numeric = pd.to_numeric(grp["value"].replace("", pd.NA), errors="coerce") if len(grp) else pd.Series(dtype=float)
+        level = grp["missing_level"].fillna("").replace("", "observed") if len(grp) else pd.Series(dtype=str)
+        table = {
+            "rows": float(len(grp)) if len(grp) else None,
+            "observed_rows": float((level == "observed").sum()) if len(grp) else None,
+            "missing_rows": float(numeric.isna().sum()) if len(grp) else None,
+            "below_lod_rows": float((level == "below_lod").sum()) if len(grp) else None,
+            "not_measured_rows": float((level == "not_measured").sum()) if len(grp) else None,
+            "distinct_samples": float(grp["sample_id_norm"].nunique()) if len(grp) else None,
+            "mean": float(numeric.mean()) if len(grp) and numeric.notna().any() else None,
+        }
+        expected = table.get(str(row.get("metric")))
+        actual = row.get("computed")
+        ok = (expected is None and actual is None) or (
+            expected is not None and actual is not None and abs(float(expected) - float(actual)) <= max(1e-9, abs(float(actual)) * 1e-6)
+        )
+        checked += 1
+        if ok:
+            passed += 1
+        if not row.get("match"):
+            mismatches += 1
+    return {
+        "rows_checked": checked,
+        "rows_passed": passed,
+        "claims_found": int(rec.get("claims_found", 0)),
+        "mismatch_count": int(rec.get("mismatch_count", 0)),
+        "recomputed_mismatch_count": mismatches,
+        "flag_emitted": any(str(f).startswith("quality_report_mismatch:") for f in (json.loads((out_dir / "result.json").read_text(encoding="utf-8")).get("flags") or [])),
+    }
 STD_UNITS = {"mg/L", "ug/L", "NTU", "uS/cm", "mg-N/L", "mg/L", ""}
 
 
@@ -174,17 +225,28 @@ def score_baseline(out_dir: Path) -> dict:
 
 
 def main() -> int:
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    OUT.mkdir(parents=True, exist_ok=True)
+    global FIXTURES
+    work = Path(tempfile.mkdtemp(prefix="a_quality_runs_"))
+    auto_fixtures: Path | None = None
+    if not FIXTURES.exists():
+        auto_fixtures = Path(tempfile.mkdtemp(prefix="a_quality_fixtures_"))
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "selftest" / "build_mock_cases.py"), "--out", str(auto_fixtures)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        if proc.returncode != 0:
+            print("fixtures build failed", proc.stdout, proc.stderr)
+            return 1
+        FIXTURES = auto_fixtures
     indep_path = ROOT / "selftest" / "independent_report.json"
     indep = json.loads(indep_path.read_text(encoding="utf-8")) if indep_path.exists() else {}
     indep_ok = indep.get("status") == "pass"
 
     rows = []
+    audit_rows = []
     for case_dir in sorted(FIXTURES.glob("case-*")):
-        skill_dir = OUT / case_dir.name / "skill"
-        base_dir = OUT / case_dir.name / "baseline"
+        skill_dir = work / case_dir.name / "skill"
+        base_dir = work / case_dir.name / "baseline"
         skill_dir.mkdir(parents=True, exist_ok=True)
         base_dir.mkdir(parents=True, exist_ok=True)
 
@@ -202,16 +264,23 @@ def main() -> int:
             capture_output=True,
             text=True,
         )
-        subprocess.run(
+        cons_proc = subprocess.run(
             [
                 sys.executable,
                 str(ROOT / "scripts" / "consistency_check.py"),
                 "--output-dir",
                 str(skill_dir),
+                "--negative-test",
             ],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
+        try:
+            cons_summary = json.loads((cons_proc.stdout or "").strip().splitlines()[0])
+        except (ValueError, IndexError):
+            cons_summary = {"status": "fail", "error": (cons_proc.stdout or "") + (cons_proc.stderr or "")}
         subprocess.run(
             [
                 sys.executable,
@@ -236,6 +305,30 @@ def main() -> int:
             }
         )
 
+        qc = json.loads((skill_dir / "qc_report.json").read_text(encoding="utf-8"))
+        result = json.loads((skill_dir / "result.json").read_text(encoding="utf-8"))
+        cd = qc.get("cleaning_decisions") or {}
+        classes = cd.get("classes") or []
+        class_ids_ok = [c.get("class_id") for c in classes] == FIVE_CLASSES
+        recompute = recompute_claims(skill_dir)
+        audit_rows.append(
+            {
+                "case": case_dir.name,
+                "result_status": result.get("status"),
+                "five_class_ids_ok": class_ids_ok,
+                "cleaning_decisions": {
+                    "rows_total": cd.get("rows_total"),
+                    "rows_clean": cd.get("rows_clean"),
+                    "rows_rejected": cd.get("rows_rejected"),
+                    "row_decisions_csv": cd.get("row_decisions_csv"),
+                    "classes": classes,
+                },
+                "quality_report_reconciliation": qc.get("report_vs_clean"),
+                "independent_recompute": recompute,
+                "consistency": cons_summary,
+            }
+        )
+
     dims = ("correctness", "completeness", "readability", "verifiability")
     avg = {side: {d: round(sum(r[side][d] for r in rows) / len(rows), 2) for d in dims} for side in ("baseline", "skill")}
     avg["delta"] = {d: round(avg["skill"][d] - avg["baseline"][d], 2) for d in dims}
@@ -245,14 +338,42 @@ def main() -> int:
     }
     avg["overall"]["delta"] = round(avg["overall"]["skill"] - avg["overall"]["baseline"], 2)
 
-    report = {"report": "quality_rating_task_a", "scale": "四项各 1-5 分", "cases": rows, "average": avg}
+    audit_totals = {
+        "cases": len(audit_rows),
+        "five_class_cases_ok": sum(1 for a in audit_rows if a["five_class_ids_ok"]),
+        "reconciliation_claims_checked": sum(a["independent_recompute"]["rows_checked"] for a in audit_rows),
+        "reconciliation_claims_passed": sum(a["independent_recompute"]["rows_passed"] for a in audit_rows),
+        "reconciliation_mismatches_detected": sum(a["independent_recompute"]["recomputed_mismatch_count"] for a in audit_rows),
+        "consistency_checks_total": sum(int(a["consistency"].get("checked", 0)) for a in audit_rows),
+        "consistency_passed_total": sum(int(a["consistency"].get("passed", 0)) for a in audit_rows),
+        "report_recompute_checked_total": sum(int(a["consistency"].get("report_recompute_checked", 0)) for a in audit_rows),
+        "report_recompute_passed_total": sum(int(a["consistency"].get("report_recompute_passed", 0)) for a in audit_rows),
+        "cleaning_decision_checks_total": sum(int(a["consistency"].get("cleaning_decision_checks", 0)) for a in audit_rows),
+        "cleaning_decision_passed_total": sum(int(a["consistency"].get("cleaning_decision_passed", 0)) for a in audit_rows),
+        "negative_tests_total": sum(int(a["consistency"].get("negative_tests", 0)) for a in audit_rows),
+        "negative_blocked_total": sum(int(a["consistency"].get("negative_blocked", 0)) for a in audit_rows),
+    }
+
+    report = {
+        "report": "quality_rating_task_a",
+        "scale": "四项各 1-5 分",
+        "cases": rows,
+        "average": avg,
+        "cleaning_audit": {"totals": audit_totals, "cases": audit_rows},
+    }
     (ROOT / "selftest" / "quality_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print(json.dumps(avg, ensure_ascii=False, indent=1))
     for r in rows:
         print(r["case"], {d: r["skill"][d] for d in dims}, "vs", {d: r["baseline"][d] for d in dims})
-    return 0
+    print(json.dumps(audit_totals, ensure_ascii=False))
+    shutil.rmtree(work, ignore_errors=True)
+    if auto_fixtures is not None:
+        shutil.rmtree(auto_fixtures, ignore_errors=True)
+    return 0 if all(a["result_status"] == "ok" for a in audit_rows) and all(
+        a["consistency"].get("status") == "pass" and a["consistency"].get("negative_all_blocked") is True for a in audit_rows
+    ) else 1
 
 
 if __name__ == "__main__":

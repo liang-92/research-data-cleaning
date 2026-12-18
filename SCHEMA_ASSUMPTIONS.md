@@ -34,7 +34,7 @@
 |-|-|-|
 | `below_lod` | `<LOD`、`<lod`、`<0.05`、`<0.01`、`<0.1`、`<0.02`、`ND`、`nd`、`N.D.`、`未检出`、`低于检出限`，以及任意 `<数值` | 落入 `unmapped_tokens`，按 `not_measured` 处理并在 flags 列出 |
 | `not_measured` | `NM`、`nm`、`未测`、`未检测`、`-`、`--`、`not measured`、`NOT_MEASURED` | 同上 |
-| `entry_missing` | 空串、空白、`NA`、`N/A`、`na`、`n/a`、`NULL`、`null`、`None`、`?`、`-999`、`-999.0`、`-9999`、`9999`、`#N/A`、`nan`、`NaN` | 同上 |
+| `entry_missing` | 空串、空白、`NA`、`N/A`、`na`、`n/a`、`NULL`、`null`、`None`、`?`、`-999`、`-999.0`、`-9999`、`#N/A`（注：正的可解析数值 9999 不按缺失哨兵处理，先进入数值解析与量程判定，超出 `valid_range` 时标 `invalid_range` 并保留原值）、`nan`、`NaN` | 同上 |
 | `true_zero` | 无词表；由 `zero_is_valid` 决定 | — |
 
 **词表外取值不会被静默处理**：写进 `result.json` 的 `unmapped_tokens.tokens`（token → 出现次数）与 `flags` 的 `unmapped_tokens:N`，`qc_report.json` 里附前 50 条原始行样例。这是本轮按主控第 1 条补的兜底。

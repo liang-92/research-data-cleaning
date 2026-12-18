@@ -32,6 +32,8 @@ GENERATED_DIRS = {
     Path("selftest/runs"),
     Path("selftest/gain_runs"),
     Path("selftest/fault_runs"),
+    Path("selftest/schema_runs"),
+    Path("selftest/goldless_tmp"),
     Path("selftest/tmp"),
     Path("selftest/out"),
     Path("examples/case-minimal/output"),

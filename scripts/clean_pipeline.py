@@ -29,6 +29,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from contract_guard import complete_result, validate_result  # noqa: E402
 from io_probe import probe_file, read_table  # noqa: E402
 from input_probe import probe_inputs  # noqa: E402
 from normalize import convert_unit, fmt_float, parse_date, parse_value, resolve_unit  # noqa: E402
@@ -420,6 +421,392 @@ def reconcile_quality_report(input_dir: Path, case: dict, clean_out: pd.DataFram
     return result
 
 
+def _decision_cell(value) -> str:
+    if value is None:
+        return ""
+    try:
+        if pd.isna(value):
+            return ""
+    except (TypeError, ValueError):
+        pass
+    return str(value)
+
+
+def build_cleaning_decisions(
+    clean_out: pd.DataFrame,
+    rejects: list[dict],
+    probes: list[dict],
+    schema_maps: list[dict],
+    header_units: dict,
+    raw_input_rows: int,
+    key_conflicts: dict,
+    date_stats: dict,
+    unit_conv_counts: dict,
+    outliers: dict,
+    dup_groups: list[dict],
+    approx_duplicate_groups: dict,
+    dedup_status: str,
+    similar_diff_batch: int,
+    dedup_key: list[str],
+    unmapped_tokens: dict,
+    level_counts: dict,
+    imputations: list[dict],
+    left_only: list[str],
+    right_only: list[str],
+    allow_impute: bool,
+    register_present: bool,
+    lod_missing_rows: int,
+    ambiguous_zero_rows: int,
+    missing_conflict_rows: int,
+    outlier_method: str,
+) -> tuple[dict, pd.DataFrame]:
+    """构造五类清洗处理的逐行决策表与汇总账。
+
+    五类与工单一一对应：
+      01 编码/分隔符/表头单位/结构噪声（WO-01/WO-06）
+      02 主键归一化、冲突留痕与跨表对齐（WO-04 前置）
+      03 缺失分级、真零识别与禁填补（WO-02）
+      04 单位归一、量程与异常值处置（WO-03）
+      05 日期规范化与近似重复合并（WO-05）
+    每一类都同时给 before / decisions / after 与本类引用的结果字段；逐行明细写 decisions.csv。
+    """
+    structural_reasons = {"structural_note_row", "empty_row"}
+    structural_rejects = [r for r in rejects if r.get("reject_reason") in structural_reasons]
+    dup_rejects = [r for r in rejects if r.get("reject_reason") == "duplicate_secondary"]
+    kept_row_indexes = {int(g["kept_row_index"]) for g in dup_groups if g.get("kept_row_index") is not None}
+    unmapped_set = {str(k) for k in (unmapped_tokens or {}).keys()}
+
+    rows: list[dict] = []
+    for rec in clean_out.to_dict("records"):
+        rows.append({**rec, "_final": "kept"})
+    for rec in rejects:
+        reason = str(rec.get("reject_reason") or "rejected")
+        rows.append({**rec, "_final": reason, "_reject_reason": reason})
+    for rec in rows:
+        try:
+            rec["_row_index_int"] = int(float(_decision_cell(rec.get("row_index")) or 0))
+        except ValueError:
+            rec["_row_index_int"] = 0
+    rows.sort(key=lambda r: r["_row_index_int"])
+
+    decisions_rows: list[dict] = []
+    key_norm_rows = 0
+    for rec in rows:
+        final = rec.get("_final", "kept")
+        structural = final in structural_reasons
+        raw_sid = _decision_cell(rec.get("sample_id"))
+        norm_sid = _decision_cell(rec.get("sample_id_norm"))
+        raw_ana = _decision_cell(rec.get("analyte"))
+        norm_ana = _decision_cell(rec.get("analyte_norm"))
+        raw_rep = _decision_cell(rec.get("replicate"))
+        norm_rep = _decision_cell(rec.get("replicate_norm"))
+        value_raw = _decision_cell(rec.get("value_raw"))
+        value_after = _decision_cell(rec.get("value"))
+        unit_raw = _decision_cell(rec.get("unit_raw"))
+        unit_after = _decision_cell(rec.get("unit"))
+        level = _decision_cell(rec.get("missing_level")) or ("observed" if final == "kept" else "")
+        status = _decision_cell(rec.get("status"))
+        unit_status = _decision_cell(rec.get("unit_status"))
+        outlier_action = _decision_cell(rec.get("outlier_action"))
+        date_raw = _decision_cell(rec.get("measure_date_raw"))
+        date_after = _decision_cell(rec.get("measure_date"))
+
+        if structural:
+            key_decision = "rejected_structural_not_keyed"
+            key_alignment = "not_applicable_rejected"
+            missing_decision = "not_applicable_rejected"
+            unit_decision = "not_applicable_rejected"
+            date_decision = "not_applicable_rejected"
+            dedup_decision = f"rejected_{final}"
+        elif final == "duplicate_secondary":
+            key_decision = "normalized_key_compared_for_dedup"
+            key_alignment = "left_only_kept_unmatched" if norm_sid in left_only else (
+                "matched_register" if register_present else "register_absent_kept"
+            )
+            missing_decision = "duplicate_secondary_dropped_after_level_classification"
+            unit_decision = "duplicate_secondary_dropped_after_unit_normalization"
+            date_decision = "duplicate_secondary_dropped_after_date_parsing"
+            dedup_decision = "dropped_duplicate_secondary_lower_priority"
+        else:
+            changed = []
+            if norm_sid and raw_sid != norm_sid:
+                changed.append("sample_id")
+            if norm_ana and raw_ana != norm_ana:
+                changed.append("analyte")
+            if norm_rep and raw_rep != norm_rep:
+                changed.append("replicate")
+            key_decision = "normalized:" + "+".join(changed) if changed else "normalized_key_unchanged"
+            if changed:
+                key_norm_rows += 1
+            if register_present:
+                key_alignment = "left_only_kept_unmatched" if norm_sid in left_only else "matched_register"
+            else:
+                key_alignment = "register_absent_kept"
+            if status == "invalid_range":
+                missing_decision = "observed_value_invalid_range_kept_flagged"
+            elif status == "excluded_unit":
+                missing_decision = "observed_value_unit_excluded_cleared"
+            elif level == "observed":
+                missing_decision = "observed_numeric_kept"
+            elif level == "true_zero":
+                missing_decision = "true_zero_recognized_by_rule"
+            elif level == "below_lod":
+                missing_decision = "below_lod_tagged_no_substitution"
+            elif level == "not_measured":
+                missing_decision = (
+                    "not_measured_tagged_unmapped_token" if value_raw.strip() in unmapped_set else "not_measured_tagged"
+                )
+            elif level == "entry_missing":
+                missing_decision = "entry_missing_tagged_no_impute"
+            elif level == "imputed_batch_median":
+                missing_decision = "entry_missing_imputed_by_explicit_rule"
+            else:
+                missing_decision = f"missing_level:{level or 'unknown'}"
+            if status == "excluded_unit" or unit_status == "incompatible":
+                unit_decision = "unit_incompatible_excluded"
+            elif unit_status == "unresolved":
+                unit_decision = "unit_unresolved_kept_raw_no_conversion"
+            elif unit_raw and unit_after and unit_raw != unit_after:
+                unit_decision = f"converted:{unit_raw}->{unit_after}"
+            elif unit_raw and unit_after and unit_raw == unit_after:
+                unit_decision = "already_canonical_no_conversion"
+            elif unit_raw and not unit_after:
+                unit_decision = "unit_unresolved_cleared"
+            else:
+                unit_decision = "unit_blank_by_rule" if unit_after == "" else f"unit_set:{unit_after}"
+            if not date_raw:
+                date_decision = "date_blank_kept_blank"
+            elif not date_after:
+                date_decision = "date_unparsed_or_ambiguous_left_blank"
+            elif date_raw == date_after:
+                date_decision = "date_already_iso"
+            elif date_raw.isdigit():
+                date_decision = "excel_serial_to_iso"
+            else:
+                date_decision = "format_table_to_iso"
+            dedup_decision = (
+                "kept_duplicate_primary_highest_priority"
+                if int(rec.get("_row_index_int", 0)) in kept_row_indexes
+                else "kept_unique_key"
+            )
+        decisions_rows.append(
+            {
+                "decision_id": len(decisions_rows),
+                "row_index": rec.get("_row_index_int", 0),
+                "sample_id_raw": raw_sid,
+                "sample_id_norm": norm_sid,
+                "analyte_raw": raw_ana,
+                "analyte_norm": norm_ana,
+                "replicate_raw": raw_rep,
+                "replicate_norm": norm_rep,
+                "key_decision": key_decision,
+                "key_alignment": key_alignment,
+                "value_before": value_raw,
+                "value_after": value_after,
+                "missing_before": value_raw,
+                "missing_decision": missing_decision,
+                "missing_after": level,
+                "unit_before": unit_raw,
+                "unit_after": unit_after,
+                "unit_decision": unit_decision,
+                "outlier_action": outlier_action,
+                "date_before": date_raw,
+                "date_after": date_after,
+                "date_decision": date_decision,
+                "dedup_decision": dedup_decision,
+                "final_decision": final,
+            }
+        )
+
+    decisions_df = pd.DataFrame(decisions_rows)
+    level_totals: dict[str, int] = {}
+    for counts in level_counts.values():
+        for k, v in counts.items():
+            level_totals[str(k)] = level_totals.get(str(k), 0) + int(v)
+    status_counts = {str(k): int(v) for k, v in clean_out["status"].value_counts().items()} if len(clean_out) else {}
+    unit_conversions = [
+        {"from": k[0], "to": k[1], "rows": int(v)} for k, v in sorted(unit_conv_counts.items())
+    ]
+    unit_conversion_rows = sum(x["rows"] for x in unit_conversions)
+    rows_after_structure = raw_input_rows - len(structural_rejects)
+    data_rows = len(clean_out) + len(dup_rejects)
+    iso_dates = int(
+        clean_out["measure_date"].astype(str).str.match(r"^\d{4}-\d{2}-\d{2}$").sum()
+    ) if len(clean_out) else 0
+    duplicate_keys_after = int(
+        clean_out.duplicated(subset=["sample_id_norm", "analyte_norm", "replicate_norm"]).sum()
+    ) if len(clean_out) else 0
+    key_conflict_rows = int(sum(int(v) for v in (key_conflicts or {}).values()))
+    probe_summary = [
+        {
+            "file": p.get("file") or Path(str(p.get("path", ""))).name,
+            "encoding": p.get("encoding"),
+            "delimiter": p.get("delimiter"),
+            "has_bom": p.get("has_bom"),
+            "fallback_used": p.get("fallback_used"),
+        }
+        for p in probes
+    ]
+    classes = [
+        {
+            "class_id": "01_encoding_and_structure",
+            "name": "编码/分隔符/表头单位与结构噪声",
+            "before": {"raw_input_rows": raw_input_rows, "inputs": probe_summary},
+            "decisions": {
+                "encoding_selected": {x["file"]: x["encoding"] for x in probe_summary},
+                "delimiter_selected": {x["file"]: x["delimiter"] for x in probe_summary},
+                "header_units": dict(header_units),
+                "schema_maps": [
+                    {
+                        "table_kind": m.get("table_kind"),
+                        "mapping_hit_rate": m.get("mapping_hit_rate"),
+                        "low_confidence": bool(m.get("low_confidence")),
+                    }
+                    for m in schema_maps
+                ],
+                "structural_rejected": len(structural_rejects),
+                "structural_rejected_by_reason": {
+                    reason: int(sum(1 for r in structural_rejects if r.get("reject_reason") == reason))
+                    for reason in sorted(structural_reasons)
+                },
+            },
+            "after": {"rows_after_structure": rows_after_structure},
+            "evidence": ["schema.json#probes", "schema.json#header_units", "rejects.csv#reject_reason", "run.jsonl"],
+            "rules": "WO-01 探测编码与分隔符；WO-06 结构噪声单列",
+        },
+        {
+            "class_id": "02_key_normalization_and_alignment",
+            "name": "主键归一化、冲突留痕与跨表对齐",
+            "before": {
+                "rows_after_structure": rows_after_structure,
+                "key_fields": ["sample_id", "analyte", "replicate"],
+                "key_conflict_groups": len(key_conflicts or {}),
+                "key_conflict_rows": key_conflict_rows,
+                "register_present": bool(register_present),
+            },
+            "decisions": {
+                "rows_with_key_normalization": int(key_norm_rows),
+                "normalization_examples": [
+                    {
+                        "raw": f"{r['sample_id_raw']}|{r['analyte_raw']}|{r['replicate_raw']}",
+                        "norm": f"{r['sample_id_norm']}|{r['analyte_norm']}|{r['replicate_norm']}",
+                        "decision": r["key_decision"],
+                    }
+                    for r in decisions_rows
+                    if str(r["key_decision"]).startswith("normalized:") and r["key_decision"] != "normalized_key_unchanged"
+                ][:8],
+                "key_conflicts_logged": {str(k): int(v) for k, v in (key_conflicts or {}).items()},
+                "left_only_samples": list(left_only),
+                "right_only_samples": list(right_only),
+                "unmatched_rows_kept": True,
+                "dedup_key_fields": list(dedup_key),
+            },
+            "after": {
+                "distinct_samples": int(clean_out["sample_id_norm"].nunique()) if len(clean_out) else 0,
+                "distinct_analytes": int(clean_out["analyte_norm"].nunique()) if len(clean_out) else 0,
+                "duplicate_primary_keys": duplicate_keys_after,
+            },
+            "evidence": ["clean.csv#sample_id_norm,analyte_norm,replicate_norm", "qc_report.json#key_alignment", "qc_report.json#key_normalization_conflicts"],
+            "rules": "归一化后比对，未匹配不丢弃；主键唯一由 consistency_check 复核",
+        },
+        {
+            "class_id": "03_missing_level_classification",
+            "name": "缺失分级、真零识别与禁填补",
+            "before": {"rows_after_structure": rows_after_structure},
+            "decisions": {
+                "level_counts_by_analyte": {str(k): {kk: int(vv) for kk, vv in v.items()} for k, v in level_counts.items()},
+                "level_totals": dict(sorted(level_totals.items())),
+                "unmapped_tokens": {
+                    "count": int(sum(int(v) for v in (unmapped_tokens or {}).values())),
+                    "distinct": len(unmapped_tokens or {}),
+                    "policy": "unmapped -> not_measured + logged",
+                },
+                "lod_missing_for_below_lod_rows": int(lod_missing_rows),
+                "ambiguous_zero_rows": int(ambiguous_zero_rows),
+                "missing_conflict_rows": int(missing_conflict_rows),
+                "imputation_entries": len(imputations),
+                "allow_impute": bool(allow_impute),
+            },
+            "after": {
+                "observed_rows": int(level_totals.get("observed", 0)),
+                "true_zero_rows": int(level_totals.get("true_zero", 0)),
+                "below_lod_rows": int(level_totals.get("below_lod", 0)),
+                "not_measured_rows": int(level_totals.get("not_measured", 0)),
+                "entry_missing_rows": int(level_totals.get("entry_missing", 0)),
+                "missing_rows_total": int(
+                    sum(level_totals.get(k, 0) for k in ("below_lod", "not_measured", "entry_missing"))
+                ),
+                "imputed_rows": int(level_totals.get("imputed_batch_median", 0)),
+            },
+            "evidence": ["clean.csv#missing_level,value", "qc_report.json#missing_by_level", "qc_report.json#imputation", "result.json#missing_level_counts"],
+            "rules": "四级缺失不得混同；默认禁止任何插补",
+        },
+        {
+            "class_id": "04_unit_range_and_outlier",
+            "name": "单位归一、量程与异常值处置",
+            "before": {"rows_after_structure": rows_after_structure},
+            "decisions": {
+                "unit_conversions": unit_conversions,
+                "unit_conversion_rows": int(unit_conversion_rows),
+                "excluded_unit_rows": int((clean_out["status"] == "excluded_unit").sum()) if len(clean_out) else 0,
+                "invalid_range_rows": int((clean_out["status"] == "invalid_range").sum()) if len(clean_out) else 0,
+                "unresolved_unit_rows": int((clean_out["unit_status"] == "unresolved").sum()) if len(clean_out) else 0,
+                "outlier_flagged": int((outliers or {}).get("flagged", 0)),
+                "outlier_counts": dict((outliers or {}).get("counts", {})),
+                "outlier_method": str(outlier_method or ""),
+            },
+            "after": {
+                "status_counts": status_counts,
+                "outlier_action_counts": {
+                    str(k): int(v)
+                    for k, v in (clean_out["outlier_action"].fillna("").replace("", "na").value_counts().items() if len(clean_out) else [])
+                },
+                "nonzero_canonical_units": int(
+                    ((clean_out["unit"] != "") & (clean_out["value"] != "")).sum()
+                ) if len(clean_out) else 0,
+            },
+            "evidence": ["clean.csv#unit,unit_status,outlier_action,status", "qc_report.json#unit_conversions", "qc_report.json#anomalies", "qc_report.json#outliers"],
+            "rules": "换算可逆并留痕；超量程保留原值标 invalid_range；异常值只标记不擅删",
+        },
+        {
+            "class_id": "05_date_normalization_and_dedup",
+            "name": "日期规范化与近似重复合并",
+            "before": {
+                "rows_after_structure": rows_after_structure,
+                "date_raw_present": int(sum(1 for r in decisions_rows if r["date_before"] != "")),
+                "duplicate_groups": len(dup_groups),
+            },
+            "decisions": {
+                "date_conversions": dict(date_stats),
+                "dedup_status": dedup_status,
+                "duplicate_groups": len(dup_groups),
+                "duplicates_dropped": len(dup_rejects),
+                "duplicate_keep_rule": "value_present > method_match > earliest_date > smallest_row_index",
+                "similar_rows_kept_by_batch": int(similar_diff_batch),
+                "approx_duplicate_groups": approx_duplicate_groups,
+                "batch_in_dedup_key": "batch" in dedup_key,
+            },
+            "after": {
+                "rows_final": int(len(clean_out)),
+                "valid_iso_date_rows": iso_dates,
+                "duplicate_primary_keys": duplicate_keys_after,
+            },
+            "evidence": ["clean.csv#measure_date,row_index", "rejects.csv#reject_reason=duplicate_secondary", "qc_report.json#date_conversions", "qc_report.json#dup_groups"],
+            "rules": "WO-05 近似重复合并并留依据；日期统一 ISO 或留空",
+        },
+    ]
+    summary = {
+        "classes": classes,
+        "rows_total": len(decisions_rows),
+        "rows_clean": int(len(clean_out)),
+        "rows_rejected": int(len(rejects)),
+        "row_decisions_csv": "decisions.csv",
+        "row_columns": list(decisions_df.columns) if len(decisions_df.columns) else [],
+        "five_class_ids": [c["class_id"] for c in classes],
+    }
+    return summary, decisions_df
+
+
 def sha256_of(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -679,9 +1066,10 @@ def run(
     approx_duplicate_groups: dict = {}
     log.path.write_text("", encoding="utf-8")
 
-    result: dict = {"case_id": None, "status": "fail", "outputs": {}, "errors": []}
+    result: dict = {"case_id": None, "status": "failed", "outputs": {}, "errors": []}
     # 在函数顶部先绑定：except 分支要用它决定 status，不能等中段才赋值，
     # 否则异常发生在赋值之前会 UnboundLocalError，连失败报告都写不出去。
+    case: dict = {}
     requires_review: list[dict] = []
     extraction: dict = {
         "path": "none",
@@ -759,7 +1147,7 @@ def run(
             # 区分两种：没有任何输入文件 -> invalid（结构不符，交合规失败报告）；
             # 有文件但读不出 -> blocked（抽取失败，换工具还有救）。
             is_invalid = bool(extraction.get("invalid"))
-            final_status = "fail"  # 对外只允许 ok/partial/fail 三值；空目录与抽取失败都归 fail，靠 findings 区分
+            final_status = "failed"  # 与 output_contract 三值枚举保持一致；空目录与抽取失败都归 failed，靠 findings 区分
             cols = list(rules["output"]["clean_columns"])
             pd.DataFrame(columns=cols).to_csv(output_dir / "clean.csv", index=False, encoding="utf-8")
             pd.DataFrame(columns=["row_index", "reject_reason"]).to_csv(
@@ -791,7 +1179,7 @@ def run(
                     ],
                     "missing_level_counts": {},
                     "uncertainties": [
-                        "输入目录为空，未产出清洗结果；status=invalid 表示结构不符而非抽取失败"
+                        "输入目录为空，未产出清洗结果；status=failed 表示结构不符而非抽取失败"
                         if is_invalid
                         else "输入形态无法解析，本案例无清洗结果"
                     ],
@@ -806,9 +1194,10 @@ def run(
                         "uncertainties",
                     ],
                     "extraction": extraction,
-                    "flags": ["fail:input_format"],
+                    "flags": ["failed:input_format"],
                 }
             )
+            complete_result(result, case=case, failure=True)
             (output_dir / "result.json").write_text(
                 json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
             )
@@ -1081,6 +1470,7 @@ def run(
                     ],
                 }
             )
+            complete_result(result, case=case, failure=False)
             (output_dir / "result.json").write_text(
                 json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
             )
@@ -1243,7 +1633,11 @@ def run(
                     hi = as_number(hi, field="valid_range[1]", where=f"analytes.{analyte_norm}")
                     if (lo is not None and value_out < lo) or (hi is not None and value_out > hi):
                         flags.append("invalid_range")
+                        flags.append("out_of_range")
                         status = "invalid_range"
+                        # 超量程是可解析数值触发的量程失败，不是录入缺失哨兵；
+                        # value 保留供复核（与既有边界行为一致），原始输入仍在 value_raw。
+                        level = "invalid_range"
 
                 # 低于检出限：默认只打 censored 标记，不产出任何替代值。
                 # 题面写死 "Do not infer population statistics or impute missing/invalid
@@ -1687,6 +2081,43 @@ def run(
         probe_map = {Path(p["path"]).name: p for p in probes}
         reconciliation = reconcile_quality_report(input_dir, case, clean_out)
 
+        cleaning_decisions, decisions_df = build_cleaning_decisions(
+            clean_out=clean_out,
+            rejects=rejects,
+            probes=probes,
+            schema_maps=schema_maps,
+            header_units=header_units,
+            raw_input_rows=raw_input_rows,
+            key_conflicts=key_conflicts,
+            date_stats=date_stats,
+            unit_conv_counts=unit_conv_counts,
+            outliers=outliers,
+            dup_groups=dup_groups,
+            approx_duplicate_groups=approx_duplicate_groups,
+            dedup_status=dedup_status,
+            similar_diff_batch=similar_diff_batch,
+            dedup_key=dedup_key,
+            unmapped_tokens=unmapped_tokens,
+            level_counts=level_counts,
+            imputations=imputations,
+            left_only=left_only,
+            right_only=right_only,
+            allow_impute=allow_impute,
+            register_present=register is not None and not register.empty,
+            lod_missing_rows=lod_missing_rows,
+            ambiguous_zero_rows=ambiguous_zero_rows,
+            missing_conflict_rows=missing_conflict_rows,
+            outlier_method=str((rules.get("outlier_detection") or {}).get("method") or ""),
+        )
+        decisions_path = output_dir / "decisions.csv"
+        decisions_df.to_csv(decisions_path, index=False, encoding="utf-8")
+        cleaning_decisions["row_decisions_csv_bytes"] = int(decisions_path.stat().st_size)
+        log.add(
+            "write_decisions",
+            "ok",
+            {"path": str(decisions_path), "rows": int(len(decisions_df)), "classes": len(cleaning_decisions["classes"])},
+        )
+
         qc_report = {
             "case_id": case_id,
             "rules_version": rules.get("rules_version"),
@@ -1768,6 +2199,7 @@ def run(
             "dedup_key_fields": list(dedup_key),
             "similar_rows_kept_by_batch": int(similar_diff_batch),
             "report_vs_clean": reconciliation,
+            "cleaning_decisions": cleaning_decisions,
         }
         # 混合类型计数只在 >0 时进 qc_report：正常输入不产生这个键，报告不漂移
         if outliers.get("mixed_dtype_coerced"):
@@ -1854,6 +2286,7 @@ def run(
                 "rejects_csv": "rejects.csv",
                 "qc_report": "qc_report.json",
                 "schema": "schema.json",
+                "decisions_csv": "decisions.csv",
                 "run_log": "run.jsonl",
                 "rules_snapshot": "rules_snapshot.yaml",
             },
@@ -1944,7 +2377,7 @@ def run(
     except Exception as exc:  # noqa: BLE001 - 顶层兜底必须记录完整堆栈
         log.add("pipeline_error", "failed", {"error": repr(exc), "trace": traceback.format_exc(limit=5)})
         result["errors"].append({"type": type(exc).__name__, "message": str(exc)})
-        result["status"] = "fail"
+        result["status"] = "failed"
         # 失败也必须交出合法 result.json：契约字段一个不能少，只是值取"空/未产出"
         result.setdefault("case_id", result.get("case_id") or input_dir.name)
         result.setdefault("outputs", {})
@@ -1988,6 +2421,11 @@ def run(
         flags_list.append(f"status_partial_requires_review:{len(requires_review)}")
         result["flags"] = flags_list
 
+    complete_result(
+        result,
+        case=case,
+        failure=(result.get("status") == "failed"),
+    )
     (output_dir / "result.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -2066,9 +2504,18 @@ def main() -> int:
         # 混合列比较失败要单独给码：评审看到 mixed_dtype_comparison 就知道
         # 是"某一列里数值和文本混着"，而不是笼统的"管线炸了"。
         is_mixed_dtype = isinstance(exc, ColumnTypeError)
+        case_for_contract: dict = {}
+        try:
+            raw_case = Path(args.input_dir) / "case.json"
+            if raw_case.exists():
+                loaded_case = json.loads(raw_case.read_text(encoding="utf-8"))
+                if isinstance(loaded_case, dict):
+                    case_for_contract = loaded_case
+        except Exception:  # noqa: BLE001 - 兜底分支不能再因 case.json 解析失败而抛出
+            case_for_contract = {}
         minimal = {
-            "case_id": Path(args.input_dir).name or "unknown",
-            "status": "fail",
+            "case_id": case_for_contract.get("case_id") or Path(args.input_dir).name or "unknown",
+            "status": "failed",
             "outputs": {},
             "errors": [{"type": type(exc).__name__, "message": str(exc), "where": "main"}],
             "rows": {"input_rows": 0, "output_rows": 0, "dropped_rows": 0},
@@ -2091,13 +2538,14 @@ def main() -> int:
             "flags": ["uncaught_exception"],
             "errors_detail": {"trace": tb[:20]},
         }
+        complete_result(minimal, case=case_for_contract, failure=True)
         (out / "result.json").write_text(json.dumps(minimal, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps({"status": "fail", "case_id": minimal["case_id"], "uncaught": type(exc).__name__}, ensure_ascii=False))
+        print(json.dumps({"status": minimal["status"], "case_id": minimal["case_id"], "uncaught": type(exc).__name__}, ensure_ascii=False))
         return 0
     print(json.dumps({"status": result["status"], "case_id": result.get("case_id")}, ensure_ascii=False))
-    # 空目录/结构不符属可交付的失败报告，退出码 0；
-    # blocked / failed 是本地该继续修的情形，退出码 1。
-    return 0 if result["status"] in {"ok", "partial", "fail"} else 1
+    # 失败也要交出可交付报告（合法 result.json + 明确 findings），保持退出码 0；
+    # 仅未预期状态返回 1，避免平台把契约化的失败报告当进程崩溃。
+    return 0 if result["status"] in {"ok", "partial", "failed"} else 1
 
 
 if __name__ == "__main__":

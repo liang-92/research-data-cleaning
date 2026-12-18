@@ -114,7 +114,7 @@ def make_empty(root: Path) -> dict:
         "case": "empty-input",
         "input_files": ["case.json（无任何表格文件）"],
         "expected": {
-            "status": ["fail"],
+            "status": ["failed"],
             "output_rows": 0,
             "no_crash": True,
             "findings_nonempty": True,
