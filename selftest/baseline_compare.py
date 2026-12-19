@@ -338,8 +338,10 @@ def main() -> int:
         "arm_type": "non_agent_script_baseline",
         "real_agent_arm": False,
         "use_gain_local": 0,
+        "usage_gain": 0,
         "use_gain_status": "unverified",
-        "use_gain_note": "缺少真实同模型、同权限、同预算双 Agent 臂；本报告只是脚本基线与 skill 对照，不是 Agent 臂，使用增益本地按 0 记且未验证，不写预计分或平台预测分",
+        "usage_gain_status": "unverified",
+        "use_gain_note": "缺少真实同模型、同权限、同预算双 Agent 臂；本报告只是脚本基线与 skill 对照，不是 Agent 臂，usage_gain=0 且未验证，不写预计分或平台预测分",
         "golden_note": "夹具为合成数据（provenance=synthetic），金标准由生成器同步落盘，非事后补写",
         "comparison_protocol": {
             "value_tolerance": REL_TOL,

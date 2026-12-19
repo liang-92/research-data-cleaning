@@ -3,8 +3,10 @@
   "arm_type": "non_agent_script_baseline",
   "real_agent_arm": false,
   "use_gain_local": 0,
+  "usage_gain": 0,
   "use_gain_status": "unverified",
-  "use_gain_note": "缺少真实同模型、同权限、同预算双 Agent 臂；本报告只是脚本基线与 skill 对照，不是 Agent 臂，使用增益本地按 0 记且未验证，不写预计分或平台预测分",
+  "usage_gain_status": "unverified",
+  "use_gain_note": "缺少真实同模型、同权限、同预算双 Agent 臂；本报告只是脚本基线与 skill 对照，不是 Agent 臂，usage_gain=0 且未验证，不写预计分或平台预测分",
   "golden_note": "夹具为合成数据（provenance=synthetic），金标准由生成器同步落盘，非事后补写",
   "comparison_protocol": {
     "value_tolerance": 0.0001,
@@ -25,7 +27,7 @@
         "imputed_rows": 0,
         "wrong_rows": 199,
         "rc": 0,
-        "seconds": 0.291,
+        "seconds": 0.314,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -68,7 +70,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 0.745,
+        "seconds": 0.715,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -108,7 +110,7 @@
         "imputed_rows": 0,
         "wrong_rows": 52,
         "rc": 0,
-        "seconds": 0.28,
+        "seconds": 0.321,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -151,7 +153,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 0.628,
+        "seconds": 0.578,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -188,7 +190,7 @@
         "value_accuracy": 0.0,
         "wrong_rows": 528,
         "rc": 1,
-        "seconds": 0.302,
+        "seconds": 0.336,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -235,7 +237,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 0.706,
+        "seconds": 0.651,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -281,8 +283,8 @@
     "manual_steps_reduced": 4,
     "field_coverage_baseline": 0.133333,
     "field_coverage_skill": 1.0,
-    "seconds_baseline_total": 0.873,
-    "seconds_skill_total": 2.079,
+    "seconds_baseline_total": 0.971,
+    "seconds_skill_total": 1.944,
     "report_consistency_baseline": "not_available",
     "report_consistency_skill": "pass"
   }

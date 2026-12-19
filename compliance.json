@@ -18,7 +18,7 @@
       "ok": true
     },
     "total_bytes": {
-      "value": 713595,
+      "value": 715116,
       "limit": 2097152,
       "ok": true
     },
@@ -68,7 +68,7 @@
   "files": [
     {
       "file": "CHANGELOG.md",
-      "bytes": 19673,
+      "bytes": 20545,
       "utf8": true
     },
     {
@@ -83,12 +83,12 @@
     },
     {
       "file": "README.md",
-      "bytes": 3851,
+      "bytes": 4056,
       "utf8": true
     },
     {
       "file": "RUBRIC.md",
-      "bytes": 15060,
+      "bytes": 15081,
       "utf8": true
     },
     {
@@ -103,12 +103,12 @@
     },
     {
       "file": "SUBMISSION.md",
-      "bytes": 15666,
+      "bytes": 15758,
       "utf8": true
     },
     {
       "file": "USAGE.md",
-      "bytes": 10048,
+      "bytes": 10280,
       "utf8": true
     },
     {
@@ -148,7 +148,7 @@
     },
     {
       "file": "gain_report.json",
-      "bytes": 8491,
+      "bytes": 8534,
       "utf8": true
     },
     {
@@ -213,7 +213,7 @@
     },
     {
       "file": "selftest/baseline_compare.py",
-      "bytes": 15123,
+      "bytes": 15177,
       "utf8": true
     },
     {
@@ -303,7 +303,7 @@
     },
     {
       "file": "selftest/test_report.json",
-      "bytes": 19414,
+      "bytes": 19416,
       "utf8": true
     },
     {

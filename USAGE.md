@@ -163,8 +163,8 @@ input_confidence = 0.5 * 必需列命中率 + 0.3 * 单位可解析率 + 0.2 * (
 
 入口 try/except 兜底：任何未捕获异常都落最小 `result.json`（`status=failed`、`findings.code=uncaught_exception`、`errors_detail.trace` 前 20 行），保证失败也有合法产物。
 
-## 十、v0.8.6 补充说明
+## 十、v0.8.6 / v0.8.7 补充说明
 
 - 无 BOM UTF-16-LE/BE 在 NUL 奇偶分布规律时按 `encoding_source=nul_pattern` 识别，`schema.json#probes[].utf16_without_bom=true`；NUL 分布不规律的二进制仍显式失败。`LIMITS.md` 与 `SKILL.md` 表述一致。
 - 未收录指标占比先用 `key_normalization.analyte.alias` 归一，再对照 `analytes` 字典，合法中文别名不再触发保守模式误降级；`a0-p2-effluent`、`a0-p3-lake` 在保留 LOD/不插补 `uncertainties` 的前提下恢复 `status=ok`。
-- `selftest/fault_injection.py` 扩为 13 类故障（新增无 BOM UTF-16 与只读输入）；`GITHUB_URL.txt` 为第 50 个文本文件，首行指向公开仓库；新版本同步 GitHub 需用户确认，由主控处理，包内不自行推送。
+- `selftest/fault_injection.py` 扩为 13 类故障（新增无 BOM UTF-16 与只读输入）；`GITHUB_URL.txt` 为第 50 个文本文件，首行指向公开仓库；上一轮 v0.8.6 已同步公开仓库并逐文件回读一致（HEAD 3b09177d5ab1），本包 v0.8.7 收尾修订由主控统一发布。v0.8.7 只清理文档过期同步陈述、在 `gain_report.json` 增加 `usage_gain=0` 与 `usage_gain_status=unverified` 标注，不改清洗脚本与既有契约。
