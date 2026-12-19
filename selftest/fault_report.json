@@ -1,6 +1,6 @@
 {
-  "scenarios": 11,
-  "passed": 11,
+  "scenarios": 13,
+  "passed": 13,
   "pass_rate": 1.0,
   "results": [
     {
@@ -33,6 +33,24 @@
       "rc": 0
     },
     {
+      "scenario": "encoding_utf16_nobom",
+      "ok": true,
+      "status": "ok",
+      "probed_encoding": "utf-16-le",
+      "utf16_without_bom": true,
+      "clean_rows": 528,
+      "input_rows": 536,
+      "mojibake_chars": 0,
+      "rc": 0
+    },
+    {
+      "scenario": "readonly_input",
+      "ok": true,
+      "status": "ok",
+      "input_unchanged": true,
+      "rc": 0
+    },
+    {
       "scenario": "date_unparsable",
       "ok": true,
       "status": "ok",
@@ -57,7 +75,7 @@
     {
       "scenario": "corrupted_file",
       "ok": true,
-      "status": "fail",
+      "status": "failed",
       "error_step_logged": true,
       "rc": 0
     },

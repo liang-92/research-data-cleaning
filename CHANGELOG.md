@@ -173,3 +173,13 @@
 - `scripts/consistency_check.py`：`ALLOWED_LEVELS` 增加 `invalid_range`，缺失级别自洽检查同步适配。
 - `selftest/*`：契约 status 期望统一 `failed`；独立重算新增单位感知量程判定；goldless 在干净副本无夹具时临时生成夹具并在用后清理；包内自测全部通过。
 - 包内 49 个文本文件；未提交平台、未推 GitHub、未填表。
+
+## 0.8.6 — 2026-12-19（回归加固：GitHub 入口、SKILL 压缩、无 BOM UTF-16 与过度 partial 修正）
+
+- 根目录新增 `GITHUB_URL.txt`（第 50 个文件），首行为公开仓库 URL；因未自行推送，远端仍是 v0.8.5 旧文件，待用户确认后由主控同步，当前不计远端逐文件一致证据。
+- `scripts/io_probe.py`/`read_table()`：无 BOM 且字节流符合 NUL 奇偶规律时识别 UTF-16-LE/BE，记录 `utf16_without_bom=true`、`encoding_source=nul_pattern`；不规则 NUL 仍显式 `binary_content` 失败；`LIMITS.md`/`SKILL.md`/`USAGE.md` 统一表述。
+- `scripts/clean_pipeline.py`：未知分析物比例先按 `key_normalization.analyte.alias` 归一后与标准字典比对；`a0-p2-effluent`（本可对齐并保留质量提示）与 `a0-p3-lake` 不再过度降级，`status=ok`，LOD/不插补 uncertainties 原样保留。
+- `scripts/assertions_check.py`：AS-4 三状态枚举、AS-5 声明并实测无 BOM UTF-16、七态缺失等级含 `invalid_range`；`selftest/fault_injection.py` 扩为 13 类（新增无 BOM UTF-16、只读输入）。
+- `selftest/baseline_compare.py`：`gain_report.json` 明确 `arm_type=non_agent_script_baseline`、`real_agent_arm=false`、`use_gain_local=0`、`use_gain_status=unverified`；无真实双 Agent 臂时不计增益。
+- `SKILL.md` 压缩：长表、边界说明与自测矩阵迁到 `USAGE.md`/`LIMITS.md`，保留主流程、命令、输入输出契约与失败出口，控制 ≤7500 B。
+- 外部新增 7 边界夹具（无 BOM UTF-16、GB18030、全列缺失、未知单位、主键冲突、损坏 CSV、只读输入）并独立重复回归；未提交平台、未推 GitHub、未填表；包内 50 个文本文件。

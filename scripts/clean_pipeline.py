@@ -1252,19 +1252,24 @@ def run(
             unit_rate = 1.0
 
         # 未收录指标占比：analyte 列归一化后仍无法对上字典的比例。
+        # 先把别名按 key_normalization.analyte.alias 归一，否则合法中文别名
+        #（如 氨氮/总磷/悬浮物）会被误判为“陌生指标”，把整单错误降级为 partial。
         unknown_rate = 0.0
         unknown_denom = 0
         try:
             if "analyte" in meas.columns:
-                known = set()
-                for _k, _v in (rules.get("analytes") or {}).items():
-                    known.add(str(_k).upper())
-                    for al in (_v.get("aliases") or []):
-                        known.add(str(al).upper())
-                vals = [a for a in meas["analyte"].astype(str).str.strip() if a and a.lower() not in {"nan", "none"}]
+                key_cfg_probe = rules.get("key_normalization", {})
+                alias_probe = key_cfg_probe.get("analyte", {}).get("alias", {})
+                known = {str(_k).upper() for _k in (rules.get("analytes") or {}).keys()}
+                vals = []
+                for a in meas["analyte"].astype(str):
+                    raw_a = a.strip()
+                    if not raw_a or raw_a.lower() in {"nan", "none"}:
+                        continue
+                    vals.append(norm_key(a, key_cfg_probe.get("analyte", {}), alias_probe))
                 unknown_denom = len(vals)
                 if unknown_denom:
-                    unknown_rate = sum(1 for a in vals if a.upper() not in known) / unknown_denom
+                    unknown_rate = sum(1 for a in vals if str(a).upper() not in known) / unknown_denom
         except Exception:
             unknown_rate = 0.0
 

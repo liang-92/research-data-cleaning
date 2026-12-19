@@ -110,8 +110,8 @@ Linux 实跑通过（Python 3.12.11）：selftest 9/9、独立重算 3540 键 0 
 ## 提交字段
 
 - 作品入口：包根 `SKILL.md`
-- 外部仓库链接：本冻结包不含 `GITHUB_URL.txt`，也未写入占位链接；按要求不推送 GitHub，暂不计 GitHub 生态证据
-- 版本：本包为 v0.8.5（基于 v0.8.4 修复最终复核 P0 契约枚举与 P1 量程判定；包内 49 个文本文件，含 compliance.json）
+- 外部仓库链接：本轮已新增根目录 `GITHUB_URL.txt`（首行 `https://github.com/liang-92/research-data-cleaning`，未登录可打开）；按要求不推送 GitHub，远端仍为 v0.8.5 冻结内容，新版本同步待用户确认后由主控处理，暂不计版本一致证据
+- 版本：本包为 v0.8.6（基于 v0.8.5 修正过度 partial、无 BOM UTF-16、压缩 SKILL.md 并新增 GITHUB_URL.txt；包内 50 个文本文件，含 compliance.json）
 - 评分维度与产物的逐行对应见 `RUBRIC.md`，本文不重复自述
 
 ## 0.8.4 — 2026-12-17（提升轮：五类清洗证据与独立重算）

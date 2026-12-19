@@ -122,3 +122,49 @@ python /app/submission/scripts/contract_guard.py --case /input/case.json --resul
 python scripts/io_probe.py --path input/measurements.csv     # 只看编码与分隔符探测
 python selftest/evaluate.py --case-dir <夹具目录> --output-dir <产物目录>   # 只看与金标准的差距
 ```
+
+## 九、完整边界表、清洗语义与保守模式细则
+
+### 9.1 边界处置表
+
+| 情形 | 处置 |
+|-|-|
+| 空表（只有表头/零字节） | `status=partial`，`findings` 加 `empty_input_table`，输出空表与说明 |
+| 输入是 PDF/图片且抽取失败 | `status=failed`，`findings` 加 `input_format_unreadable`，`extraction` 列出尝试工具；不输出空表冒充结果 |
+| 抽取成功但置信度 < 0.6 | 照常产出，`extraction.notes` 提示表头与列切分可能不准，需人工核对 `_extracted/` |
+| 单指标全列缺失（全部值标记缺失） | 不中断；该指标全部标 `entry_missing`，缺失率反映真实值 |
+| 全 TEXT / 损坏 CSV / 二进制污染 | 无法解析则 `status=failed`，`run.jsonl` 记 `pipeline_error`，`result.json` 仍按契约保持合法 |
+| UTF-16 文本（Excel 导出「Unicode 文本」） | 有 BOM 按 UTF-16 解；无 BOM 但 NUL 在奇位/偶位规律分布时按 `utf-16-le`/`utf-16-be` 解，schema 记 `utf16_without_bom=true` 与 `encoding_source=nul_pattern`；不规则 NUL 判 `binary_content` |
+| 单位无法识别（如 mg/kg dw） | `status=excluded_unit`、`qc_flags=unit_unknown\|unit_unresolved`、`missing_level=observed`、`unit_status=unresolved`，`value` 留空，`value_display` 留原文与原因；不猜测换算 |
+| 表头完全无法识别 | 不猜 key，保留全部行并标 `unknown_analyte\|dedup_skipped_key_unresolved`；`qc_report.dedup_status=skipped_key_unresolved` |
+| 分隔符识别不出（全角标点等） | `status=failed`，`extraction.recovery` 给出 `--delimiter-hex FF1B`、`--delimiter '；'`、`--single-column-ok` 三个口子 |
+| 合法单列表（长表/键值对/日志） | 加 `--single-column-ok` 放行；不加被守卫拦住是有意的保守选择 |
+| 单位写在列名里 | 拆列名得到单位；仅量纲兼容时采用，否则回退默认单位并标 `header_unit_inapplicable` |
+| 主键冲突 / 日期歧义 | 冲突记入 `qc_report.key_normalization_conflicts` 并按去重优先级保留一条；日期歧义保留原值、标 `date_ambiguous`、不猜 |
+| 登记表缺失 | 跳过对齐；batch/matrix/site/lab 只在该列非空率为零时不产出，源表有值就保留 |
+| 缺 case.json | 用内置默认 schema，contract_guard 以 `default_schema` 通过 |
+| 只读输入 | 管线只读输入；不得在输入目录写文件，输出写到独立 output 目录 |
+| 大量未匹配主键 | 两侧清单进 qc_report，行保留并标 `key_unmatched_left`，不静默丢弃 |
+| 超出 `valid_range` 数值（如 TP=9999） | 可解析数值先做量程判定：`missing_level=invalid_range`，`qc_flags` 含 `invalid_range\|out_of_range`，保留 `value_raw` 与 `value` 供复核 |
+
+### 9.2 异常值与缺失语义
+
+`missing_level` 只取 `observed / true_zero / below_lod / not_measured / entry_missing / unknown / invalid_range`，除 `unknown` 外各态必须非空，不允许用空串顶替。`unit_status`（`ok/unresolved/incompatible`）与 `outlier_action`（`retain/cap/exclude/空`）是性质列，不混入缺失程度。
+
+异常值双轨判定：物理上下限量程命中说明超量程；组内分布用 IQR（k=3）与 MAD 稳健 z 分数（阈值 3.5）双指标。命中后按 `rules.yaml` 的 `outlier_detection.action`：`retain` 保留原值 / `cap` 盖帽到边界 / `exclude` 置空并入 `rejects.csv`；依据写入 `outlier_action` 与 `qc_report.outliers`。
+
+### 9.3 保守模式与置信度
+
+```
+input_confidence = 0.5 * 必需列命中率 + 0.3 * 单位可解析率 + 0.2 * (1 - 未收录指标占比)
+```
+
+单位无证据（没有 `unit_raw` 或整列为空）取 0.5 中性值。单维下限与加权和取或，任一成立即进入保守模式并写 `requires_review`：必需列命中率 <0.6；单位可解析率 <0.5；未收录指标占比 >0.5。未收录指标占比按 `key_normalization.analyte.alias` 归一后再对照字典，合法中文别名不计入未收录。`requires_review` 非空时对外 `status` 一律为 `partial`；review 与低置信度同源，每条带 `source`。
+
+入口 try/except 兜底：任何未捕获异常都落最小 `result.json`（`status=failed`、`findings.code=uncaught_exception`、`errors_detail.trace` 前 20 行），保证失败也有合法产物。
+
+## 十、v0.8.6 补充说明
+
+- 无 BOM UTF-16-LE/BE 在 NUL 奇偶分布规律时按 `encoding_source=nul_pattern` 识别，`schema.json#probes[].utf16_without_bom=true`；NUL 分布不规律的二进制仍显式失败。`LIMITS.md` 与 `SKILL.md` 表述一致。
+- 未收录指标占比先用 `key_normalization.analyte.alias` 归一，再对照 `analytes` 字典，合法中文别名不再触发保守模式误降级；`a0-p2-effluent`、`a0-p3-lake` 在保留 LOD/不插补 `uncertainties` 的前提下恢复 `status=ok`。
+- `selftest/fault_injection.py` 扩为 13 类故障（新增无 BOM UTF-16 与只读输入）；`GITHUB_URL.txt` 为第 50 个文本文件，首行指向公开仓库；新版本同步 GitHub 需用户确认，由主控处理，包内不自行推送。

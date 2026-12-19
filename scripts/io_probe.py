@@ -106,6 +106,42 @@ def probe_file(path: str | Path) -> dict:
     bom_encoding = _bom_hint(raw)
     tried: list[dict] = []
 
+    # 无 BOM 的 UTF-16：ASCII 区每个字符夹一个 NUL，偶/奇位 NUL 分布高度规律。
+    # 仅在无 BOM 时尝试，避免把普通二进制文件误认成 UTF-16；read_table 仍会拦不规则 NUL。
+    utf16_nobom = None
+    if bom_encoding is None and b"\x00" in raw[:8192]:
+        head = raw[:8192]
+        half = max(1, len(head) // 2)
+        even_nul = head[0::2].count(b"\x00") / half
+        odd_nul = head[1::2].count(b"\x00") / half
+        if odd_nul > 0.3 and even_nul < 0.05:
+            utf16_nobom = "utf-16-le"
+        elif even_nul > 0.3 and odd_nul < 0.05:
+            utf16_nobom = "utf-16-be"
+    if utf16_nobom:
+        text = _decode_strict(raw, utf16_nobom)
+        if text is not None:
+            delimiter, consistency, n_columns = _sniff_delimiter(text)
+            n_data_lines = max(len([ln for ln in text.splitlines() if ln.strip()]) - 1, 0)
+            return {
+                "path": str(path),
+                "size_bytes": len(raw),
+                "encoding": utf16_nobom,
+                "has_bom": False,
+                "bom_encoding": None,
+                "utf16_without_bom": True,
+                "encoding_source": "nul_pattern",
+                "delimiter": delimiter,
+                "delimiter_name": {",": "comma", ";": "semicolon", "\t": "tab", "|": "pipe"}[delimiter],
+                "delimiter_consistency": round(consistency, 4),
+                "n_columns": n_columns,
+                "n_data_lines": n_data_lines,
+                "candidates_tried": [
+                    {"encoding": utf16_nobom, "decoded": True, "source": "nul_pattern"}
+                ],
+                "fallback_used": False,
+            }
+
     order = list(ENCODING_CANDIDATES)
     if bom_encoding in {"utf-16", "utf-32"}:
         order = [bom_encoding] + order
@@ -226,6 +262,7 @@ def read_table(path: str | Path) -> tuple[pd.DataFrame, dict]:
     if utf16_guess:
         info["encoding"] = utf16_guess
         info["utf16_without_bom"] = True
+        info["encoding_source"] = "nul_pattern"
     df.columns = [str(c).lstrip("\ufeff").strip() for c in df.columns]
     info["reader"] = "csv"
     info["n_data_lines"] = len(df)

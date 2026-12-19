@@ -1,5 +1,10 @@
 {
   "scope": "同一批合成夹具（selftest/fixtures）上，naive 基线与 research-data-cleaning 的逐键对比",
+  "arm_type": "non_agent_script_baseline",
+  "real_agent_arm": false,
+  "use_gain_local": 0,
+  "use_gain_status": "unverified",
+  "use_gain_note": "缺少真实同模型、同权限、同预算双 Agent 臂；本报告只是脚本基线与 skill 对照，不是 Agent 臂，使用增益本地按 0 记且未验证，不写预计分或平台预测分",
   "golden_note": "夹具为合成数据（provenance=synthetic），金标准由生成器同步落盘，非事后补写",
   "comparison_protocol": {
     "value_tolerance": 0.0001,
@@ -20,7 +25,7 @@
         "imputed_rows": 0,
         "wrong_rows": 199,
         "rc": 0,
-        "seconds": 1.41,
+        "seconds": 0.291,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -50,7 +55,7 @@
         "report_generated": false,
         "consistency_check": "not_available",
         "outputs": [
-          "case-01-normal\\baseline\\baseline_clean.csv"
+          "case-01-normal/baseline/baseline_clean.csv"
         ]
       },
       "skill": {
@@ -63,7 +68,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 2.53,
+        "seconds": 0.745,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -77,11 +82,11 @@
         "consistency_check": "pass",
         "contract_check": "pass",
         "outputs": [
-          "case-01-normal\\skill\\clean.csv",
-          "case-01-normal\\skill\\qc_report.json",
-          "case-01-normal\\skill\\manifest.json",
-          "case-01-normal\\skill\\result.json",
-          "case-01-normal\\skill\\consistency.json"
+          "case-01-normal/skill/clean.csv",
+          "case-01-normal/skill/qc_report.json",
+          "case-01-normal/skill/manifest.json",
+          "case-01-normal/skill/result.json",
+          "case-01-normal/skill/consistency.json"
         ]
       },
       "delta": {
@@ -103,7 +108,7 @@
         "imputed_rows": 0,
         "wrong_rows": 52,
         "rc": 0,
-        "seconds": 1.248,
+        "seconds": 0.28,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -133,7 +138,7 @@
         "report_generated": false,
         "consistency_check": "not_available",
         "outputs": [
-          "case-02-boundary\\baseline\\baseline_clean.csv"
+          "case-02-boundary/baseline/baseline_clean.csv"
         ]
       },
       "skill": {
@@ -146,7 +151,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 1.433,
+        "seconds": 0.628,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -160,11 +165,11 @@
         "consistency_check": "pass",
         "contract_check": "pass",
         "outputs": [
-          "case-02-boundary\\skill\\clean.csv",
-          "case-02-boundary\\skill\\qc_report.json",
-          "case-02-boundary\\skill\\manifest.json",
-          "case-02-boundary\\skill\\result.json",
-          "case-02-boundary\\skill\\consistency.json"
+          "case-02-boundary/skill/clean.csv",
+          "case-02-boundary/skill/qc_report.json",
+          "case-02-boundary/skill/manifest.json",
+          "case-02-boundary/skill/result.json",
+          "case-02-boundary/skill/consistency.json"
         ]
       },
       "delta": {
@@ -183,7 +188,7 @@
         "value_accuracy": 0.0,
         "wrong_rows": 528,
         "rc": 1,
-        "seconds": 0.989,
+        "seconds": 0.302,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -217,7 +222,7 @@
         "report_generated": false,
         "consistency_check": "not_available",
         "outputs": [
-          "case-03-fault\\baseline\\baseline_clean.csv"
+          "case-03-fault/baseline/baseline_clean.csv"
         ]
       },
       "skill": {
@@ -230,7 +235,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 1.651,
+        "seconds": 0.706,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -244,11 +249,11 @@
         "consistency_check": "pass",
         "contract_check": "pass",
         "outputs": [
-          "case-03-fault\\skill\\clean.csv",
-          "case-03-fault\\skill\\qc_report.json",
-          "case-03-fault\\skill\\manifest.json",
-          "case-03-fault\\skill\\result.json",
-          "case-03-fault\\skill\\consistency.json"
+          "case-03-fault/skill/clean.csv",
+          "case-03-fault/skill/qc_report.json",
+          "case-03-fault/skill/manifest.json",
+          "case-03-fault/skill/result.json",
+          "case-03-fault/skill/consistency.json"
         ]
       },
       "delta": {
@@ -276,8 +281,8 @@
     "manual_steps_reduced": 4,
     "field_coverage_baseline": 0.133333,
     "field_coverage_skill": 1.0,
-    "seconds_baseline_total": 3.647,
-    "seconds_skill_total": 5.614,
+    "seconds_baseline_total": 0.873,
+    "seconds_skill_total": 2.079,
     "report_consistency_baseline": "not_available",
     "report_consistency_skill": "pass"
   }

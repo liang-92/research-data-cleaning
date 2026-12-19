@@ -9,7 +9,7 @@
         "value_accuracy": 1.0,
         "level_accuracy": 1.0,
         "field_completeness": 1.0,
-        "avg_seconds": 5.407
+        "avg_seconds": 1.431
       },
       {
         "case": "case-02-boundary",
@@ -19,7 +19,7 @@
         "value_accuracy": 1.0,
         "level_accuracy": 1.0,
         "field_completeness": 1.0,
-        "avg_seconds": 4.896
+        "avg_seconds": 1.299
       },
       {
         "case": "case-03-fault",
@@ -29,15 +29,15 @@
         "value_accuracy": 1.0,
         "level_accuracy": 1.0,
         "field_completeness": 1.0,
-        "avg_seconds": 5.995
+        "avg_seconds": 1.382
       }
     ],
     "overall": {
       "total_runs": 9,
       "passed_runs": 9,
       "pass_rate": 1.0,
-      "mean_seconds": 5.433,
-      "max_seconds": 6.511,
+      "mean_seconds": 1.371,
+      "max_seconds": 1.453,
       "field_completeness": 1.0,
       "failures": []
     }
@@ -52,22 +52,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-01-normal\"}",
-              "seconds": 2.212
+              "seconds": 0.671
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 113 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
-              "seconds": 1.728
+              "seconds": 0.42
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.153
+              "seconds": 0.075
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 473, \"value_ok\": 473, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 5, \"status_ok\": 5, \"register_compared\": 44, \"register_ok\": 44}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.317
+              "seconds": 0.267
             }
           },
           "metrics": {
@@ -94,7 +94,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 5.41,
+          "seconds_total": 1.434,
           "ok": true
         },
         {
@@ -103,22 +103,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-01-normal\"}",
-              "seconds": 2.287
+              "seconds": 0.68
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 113 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
-              "seconds": 1.836
+              "seconds": 0.404
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.175
+              "seconds": 0.071
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 473, \"value_ok\": 473, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 5, \"status_ok\": 5, \"register_compared\": 44, \"register_ok\": 44}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.339
+              "seconds": 0.252
             }
           },
           "metrics": {
@@ -145,7 +145,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 5.638,
+          "seconds_total": 1.407,
           "ok": true
         },
         {
@@ -154,22 +154,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-01-normal\"}",
-              "seconds": 2.167
+              "seconds": 0.704
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 113 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
-              "seconds": 1.604
+              "seconds": 0.421
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.159
+              "seconds": 0.076
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 473, \"value_ok\": 473, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 5, \"status_ok\": 5, \"register_compared\": 44, \"register_ok\": 44}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.242
+              "seconds": 0.252
             }
           },
           "metrics": {
@@ -196,7 +196,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 5.173,
+          "seconds_total": 1.453,
           "ok": true
         }
       ]
@@ -210,22 +210,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-02-boundary\"}",
-              "seconds": 1.797
+              "seconds": 0.552
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 1.589
+              "seconds": 0.359
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.15
+              "seconds": 0.069
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 132, \"matched_keys\": 132, \"missing_keys\": 0, \"value_compared\": 117, \"value_ok\": 117, \"level_compared\": 132, \"level_ok\": 132, \"imputed_rows\": 0, \"status_compared\": 2, \"status_ok\": 2, \"register_compared\": 0, \"register_ok\": 0}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.279
+              "seconds": 0.247
             }
           },
           "metrics": {
@@ -252,7 +252,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 4.815,
+          "seconds_total": 1.227,
           "ok": true
         },
         {
@@ -261,22 +261,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-02-boundary\"}",
-              "seconds": 1.876
+              "seconds": 0.581
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 1.625
+              "seconds": 0.376
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.157
+              "seconds": 0.073
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 132, \"matched_keys\": 132, \"missing_keys\": 0, \"value_compared\": 117, \"value_ok\": 117, \"level_compared\": 132, \"level_ok\": 132, \"imputed_rows\": 0, \"status_compared\": 2, \"status_ok\": 2, \"register_compared\": 0, \"register_ok\": 0}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.294
+              "seconds": 0.269
             }
           },
           "metrics": {
@@ -303,7 +303,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 4.951,
+          "seconds_total": 1.3,
           "ok": true
         },
         {
@@ -312,22 +312,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-02-boundary\"}",
-              "seconds": 1.91
+              "seconds": 0.611
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 1.543
+              "seconds": 0.415
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.163
+              "seconds": 0.075
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 132, \"matched_keys\": 132, \"missing_keys\": 0, \"value_compared\": 117, \"value_ok\": 117, \"level_compared\": 132, \"level_ok\": 132, \"imputed_rows\": 0, \"status_compared\": 2, \"status_ok\": 2, \"register_compared\": 0, \"register_ok\": 0}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.306
+              "seconds": 0.27
             }
           },
           "metrics": {
@@ -354,7 +354,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 4.922,
+          "seconds_total": 1.37,
           "ok": true
         }
       ]
@@ -368,22 +368,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-03-fault\"}",
-              "seconds": 2.147
+              "seconds": 0.659
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 1.683
+              "seconds": 0.384
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.171
+              "seconds": 0.072
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 433, \"value_ok\": 433, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 11, \"status_ok\": 11, \"register_compared\": 66, \"register_ok\": 66}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.4
+              "seconds": 0.258
             }
           },
           "metrics": {
@@ -410,7 +410,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 5.402,
+          "seconds_total": 1.373,
           "ok": true
         },
         {
@@ -419,22 +419,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-03-fault\"}",
-              "seconds": 2.387
+              "seconds": 0.679
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 1.966
+              "seconds": 0.389
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.246
+              "seconds": 0.073
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 433, \"value_ok\": 433, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 11, \"status_ok\": 11, \"register_compared\": 66, \"register_ok\": 66}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.472
+              "seconds": 0.26
             }
           },
           "metrics": {
@@ -461,7 +461,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 6.071,
+          "seconds_total": 1.401,
           "ok": true
         },
         {
@@ -470,22 +470,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-03-fault\"}",
-              "seconds": 2.621
+              "seconds": 0.652
             },
             "consistency": {
               "rc": 0,
               "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 2.03
+              "seconds": 0.386
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.203
+              "seconds": 0.071
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 433, \"value_ok\": 433, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 11, \"status_ok\": 11, \"register_compared\": 66, \"register_ok\": 66}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 1.657
+              "seconds": 0.263
             }
           },
           "metrics": {
@@ -512,7 +512,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 6.511,
+          "seconds_total": 1.372,
           "ok": true
         }
       ]

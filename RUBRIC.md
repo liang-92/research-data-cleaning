@@ -1,6 +1,6 @@
 # RUBRIC 五维覆盖矩阵与得分差距审计 — 科研数据清洗（`challenge-a0e888fa`）
 
-口径：**覆盖** = 包内有可执行证据、评审能按命令复算；**部分** = 有真实证据但仍有明确缺口；**缺失** = 没有产物。只列本包真实具备的证据，不预测分数、不编造外部作品或文献。当前版本 **v0.8.5**（基于 v0.8.4 最终复核 73.5 / NEEDS_FIX 修复 P0 契约枚举与 P1 量程判定）；历史平台口径：v0.8.3 平台两轮 71.6667 → 73.0000（主控记录）。
+口径：**覆盖** = 包内有可执行证据、评审能按命令复算；**部分** = 有真实证据但仍有明确缺口；**缺失** = 没有产物。只列本包真实具备的证据，不预测分数、不编造外部作品或文献。当前版本 **v0.8.6**（基于 v0.8.5；修正中文别名导致 a0-p2/p3 过度 partial、支持无 BOM UTF-16、补边界夹具并压缩 SKILL.md、新增 GITHUB_URL.txt）；历史平台口径：v0.8.3 平台两轮 71.6667 → 73.0000（主控记录）。
 
 ## 一、五维得分差距审计（已有证据 / 缺失证据 / 对应文件与字段）
 
@@ -10,8 +10,8 @@
 | 使用增益 | 25 | 加载 Skill（`scripts/clean_pipeline.py` + `scripts/consistency_check.py`）与不加载 Skill 的朴素基线（`baseline/baseline_naive.py`）在同一批 3 夹具 1188 个键上真实运行：需人工改表行数基线 779 → Skill 0，值正确率 0.378514 → 1.0，字段覆盖 0.133333 → 1.0，人工步骤 6 → 2，返工轮次 2 → 0；四项质量分基线 1.83 → Skill 4.75（真实评分脚本输出）；耗时 Skill 5.614 s 慢于基线 3.647 s（干净解压副本实测），如实保留不利项 | 基线由本包实现，虽全文交付可替换重跑，仍非独立第三方；平台私有输入上的增益未知 | `baseline/baseline_naive.py`、`selftest/baseline_compare.py`、`gain_report.json`（`manual_fix_rows_*`、`value_accuracy_*`、`field_coverage_*`、`manual_steps_*`、`seconds_*`）、`selftest/quality_rating.py`、`selftest/quality_report.json`（`average`、`cleaning_audit`）；`result.json#outputs`、`#reconciliation` |
 | 创新增益 | 15 | 规则外置 `rules/rules.yaml`（11 指标量程/LOD/零有效性、单位换算、四级缺失词表、3×IQR/MAD、去重优先级、日期策略）；五类清洗处理逐行 before/after 决策与汇总账（编码结构、主键对齐、缺失分级禁填补、单位量程异常、日期去重）；质量报告声明与清洗表双向独立重算（管线一次 + `consistency_check` 与 `quality_rating` 各自重算）；`consistency_check.py --negative-test` 5 类篡改全部被拦（15/15 跨三例）；`selftest/input_shapes.py` 的 S7 异常值三选一、S5 报告对账、S11 UTF-16 等 | 未引入外部新颖算法；创新点属于工程化可核验流程，不是统计/清洗算法首创；无公开同类高分提交可对比（检索记录见本文第六节） | `rules/rules.yaml`、`scripts/clean_pipeline.py#build_cleaning_decisions`、`scripts/consistency_check.py#run_negative_tests`、`selftest/quality_rating.py#recompute_claims`、`qc_report.json#cleaning_decisions`、`#report_vs_clean`、`result.json#reconciliation`、`result.json#flags` |
 | 可靠体验 | 10 | 三夹具 × 3 次运行 9/9 全过、字段完整率 1.0；一致性检查每例 113/109/109 条通过、0 失败（含质量报告重算 42/38/38 条与决策检查 16/16/16 条）；11 类故障注入 11/11，覆盖空表、仅表头、编码异常、主键冲突、日期解析失败、损坏文件、未知单位、缺登记表、缺契约、混合类型；契约守卫三形态；主命令 `status=ok`、rc=0 对三例稳定 | 平台大输入上的性能/超时边界未实测；PDF/OCR 扫描件只在 `input_shapes` 用合成样本验证，未在真实论文 PDF 上测 | `scripts/consistency_check.py`（`--negative-test`）、`selftest/fault_injection.py`、`selftest/fault_report.json`、`selftest/run_selftest.py`、`selftest/test_report.json`、`scripts/contract_guard.py`、`LIMITS.md`；`result.json#status`、`#flags`、`#findings`、`#uncertainties`、`qc_report.json#cleaning_decisions`、`consistency.json` |
-| 生态贡献 | 10 | 入口 `SKILL.md` 固定结构（适用/不适用/输入/步骤/输出/降级/自查）；`README.md`、`USAGE.md`、`CHANGELOG.md`、`LIMITS.md`、`RUBRIC.md`、`SUBMISSION.md`、`audit/defect_log.md`、本文件第六节；`references/` 说明字段/字典/契约/设计理由；`assertions_check.py` 7/7 把文档断言绑到可执行检查；49 文件/单文件 <500KB/总 <2MB/全文本合规 | 没有面向外部用户的教程视频或独立社区案例；本轮包内不含 `GITHUB_URL.txt` 或外部仓库链接，不把未同步仓库当新版证据 | `SKILL.md`、`README.md`、`USAGE.md`、`RUBRIC.md`、`SUBMISSION.md`、本文件第六节、`scripts/compliance_check.py`、`compliance.json`、`assertions.json`、`scripts/assertions_check.py` |
-| GitHub 公开链接（另 5） | +5 | 包内 `SKILL.md` 为作品入口 | 本冻结包无 `GITHUB_URL.txt` 且未写入占位链接；按要求不推 GitHub，外部仓库最新版本同步状态未验证，不计入外部证据 | `SKILL.md` |
+| 生态贡献 | 10 | 入口 `SKILL.md` 固定结构（适用/不适用/输入/步骤/输出/降级/自查）；`README.md`、`USAGE.md`、`CHANGELOG.md`、`LIMITS.md`、`RUBRIC.md`、`SUBMISSION.md`、`audit/defect_log.md`、本文件第六节；`references/` 说明字段/字典/契约/设计理由；`assertions_check.py` 7/7 把文档断言绑到可执行检查；50 文件/单文件 <500KB/总 <2MB/全文本合规 | 没有面向外部用户的教程视频或独立社区案例；本轮已按新要求恢复根目录 `GITHUB_URL.txt` 并确认公开页未登录可访问，但远端仓库当前仍为 v0.8.5 冻结内容，新版本待用户确认推送同步，不把未同步仓库当版本一致证据 | `SKILL.md`、`README.md`、`USAGE.md`、`RUBRIC.md`、`SUBMISSION.md`、本文件第六节、`scripts/compliance_check.py`、`compliance.json`、`assertions.json`、`scripts/assertions_check.py` |
+| GitHub 公开链接（另 5） | +5 | 包内 `SKILL.md` 为作品入口 | 根目录 `GITHUB_URL.txt` 已写公开仓库 URL 且未登录可访问；按要求不推 GitHub，远端仍为旧冻结版，新版本同步状态未验证，暂不计入外部证据 | `SKILL.md`、`GITHUB_URL.txt` |
 
 ## 二、RUBRIC 五维覆盖矩阵（产物 → 证据 → 判定）
 
@@ -22,7 +22,7 @@
 | 创新增益 15 | 规则外置 + 五类决策账 + 双向重算 + 负例 | 覆盖 | `python scripts/consistency_check.py --output-dir <运行目录> --negative-test` |
 | 可靠体验 10 | 9/9 自测、一致性 113/109/109 条、11/11 故障注入、正反例 | 覆盖 | 同第一行；`python selftest/input_shapes.py`；`python scripts/assertions_check.py` |
 | 生态贡献 10 | 入口文档、references、断言表、合规脚本 | 覆盖 | `python scripts/compliance_check.py --root .`；`python scripts/assertions_check.py` |
-| GitHub 公开链接 +5 | 作品入口 | 未纳入（包内无 GITHUB_URL.txt，本轮不推送） | 无（入口为 `SKILL.md`） |
+| GitHub 公开链接 +5 | 作品入口 | 未纳入（GITHUB_URL.txt 已写公开 URL，但新版未推送同步，需用户确认后由主控处理） | 无（入口为 `SKILL.md`、`GITHUB_URL.txt`） |
 
 ## 三、v0.8.4 本轮新增：五类清洗处理在三固定案例上的真实数字
 

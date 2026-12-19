@@ -184,7 +184,7 @@
       "five_class_cases_ok": 3,
       "reconciliation_claims_checked": 50,
       "reconciliation_claims_passed": 50,
-      "reconciliation_mismatches_detected": 1,
+      "reconciliation_mismatches_detected": 4,
       "consistency_checks_total": 331,
       "consistency_passed_total": 331,
       "report_recompute_checked_total": 118,
@@ -401,22 +401,25 @@
                     "not_measured": 2
                   },
                   "TSS": {
-                    "observed": 40,
+                    "observed": 39,
                     "true_zero": 3,
                     "entry_missing": 2,
                     "below_lod": 2,
-                    "not_measured": 1
+                    "not_measured": 1,
+                    "invalid_range": 1
                   },
                   "CU": {
-                    "observed": 41,
+                    "observed": 40,
                     "entry_missing": 4,
                     "below_lod": 2,
-                    "not_measured": 1
+                    "not_measured": 1,
+                    "invalid_range": 1
                   },
                   "PB": {
-                    "observed": 39,
+                    "observed": 38,
                     "below_lod": 6,
                     "entry_missing": 2,
+                    "invalid_range": 1,
                     "not_measured": 1
                   },
                   "ZN": {
@@ -439,8 +442,9 @@
                 "level_totals": {
                   "below_lod": 18,
                   "entry_missing": 22,
+                  "invalid_range": 3,
                   "not_measured": 10,
-                  "observed": 472,
+                  "observed": 469,
                   "true_zero": 6
                 },
                 "unmapped_tokens": {
@@ -455,7 +459,7 @@
                 "allow_impute": false
               },
               "after": {
-                "observed_rows": 472,
+                "observed_rows": 469,
                 "true_zero_rows": 6,
                 "below_lod_rows": 18,
                 "not_measured_rows": 10,
@@ -499,12 +503,12 @@
                 "excluded_unit_rows": 2,
                 "invalid_range_rows": 3,
                 "unresolved_unit_rows": 2,
-                "outlier_flagged": 35,
+                "outlier_flagged": 33,
                 "outlier_counts": {
-                  "retain": 32,
+                  "retain": 33,
                   "cap": 0,
                   "exclude": 0,
-                  "retain_range_violation": 3
+                  "retain_range_violation": 0
                 },
                 "outlier_method": "range_and_distribution_dual"
               },
@@ -517,9 +521,8 @@
                   "excluded_unit": 2
                 },
                 "outlier_action_counts": {
-                  "na": 493,
-                  "retain": 32,
-                  "retain_range_violation": 3
+                  "na": 495,
+                  "retain": 33
                 },
                 "nonzero_canonical_units": 476
               },
@@ -572,7 +575,7 @@
         "quality_report_reconciliation": {
           "claims_found": 18,
           "checked": 18,
-          "mismatch_count": 0,
+          "mismatch_count": 2,
           "rows": [
             {
               "analyte": "TSS",
@@ -587,9 +590,9 @@
               "analyte": "TSS",
               "metric": "observed_rows",
               "stated": 40.0,
-              "computed": 40.0,
-              "diff": 0.0,
-              "match": true,
+              "computed": 39.0,
+              "diff": -1.0,
+              "match": false,
               "source": "quality_report.md"
             },
             {
@@ -695,9 +698,9 @@
               "analyte": "PB",
               "metric": "observed_rows",
               "stated": 39.0,
-              "computed": 39.0,
-              "diff": 0.0,
-              "match": true,
+              "computed": 38.0,
+              "diff": -1.0,
+              "match": false,
               "source": "quality_report.md"
             },
             {
@@ -737,16 +740,35 @@
               "source": "quality_report.md"
             }
           ],
-          "mismatches": [],
+          "mismatches": [
+            {
+              "analyte": "TSS",
+              "metric": "observed_rows",
+              "stated": 40.0,
+              "computed": 39.0,
+              "diff": -1.0,
+              "match": false,
+              "source": "quality_report.md"
+            },
+            {
+              "analyte": "PB",
+              "metric": "observed_rows",
+              "stated": 39.0,
+              "computed": 38.0,
+              "diff": -1.0,
+              "match": false,
+              "source": "quality_report.md"
+            }
+          ],
           "note": "声明值来自质量报告，computed 来自清洗表；不一致不代表清洗错，但必须逐条解释"
         },
         "independent_recompute": {
           "rows_checked": 18,
           "rows_passed": 18,
           "claims_found": 18,
-          "mismatch_count": 0,
-          "recomputed_mismatch_count": 0,
-          "flag_emitted": false
+          "mismatch_count": 2,
+          "recomputed_mismatch_count": 2,
+          "flag_emitted": true
         },
         "consistency": {
           "status": "pass",
@@ -941,7 +963,8 @@
                     "observed": 12
                   },
                   "COD": {
-                    "observed": 11,
+                    "observed": 10,
+                    "invalid_range": 1,
                     "entry_missing": 1
                   },
                   "TSS": {
@@ -973,8 +996,9 @@
                 "level_totals": {
                   "below_lod": 4,
                   "entry_missing": 6,
+                  "invalid_range": 1,
                   "not_measured": 3,
-                  "observed": 117,
+                  "observed": 116,
                   "true_zero": 2
                 },
                 "unmapped_tokens": {
@@ -989,7 +1013,7 @@
                 "allow_impute": false
               },
               "after": {
-                "observed_rows": 117,
+                "observed_rows": 116,
                 "true_zero_rows": 2,
                 "below_lod_rows": 4,
                 "not_measured_rows": 3,
@@ -1033,12 +1057,12 @@
                 "excluded_unit_rows": 1,
                 "invalid_range_rows": 1,
                 "unresolved_unit_rows": 1,
-                "outlier_flagged": 11,
+                "outlier_flagged": 12,
                 "outlier_counts": {
-                  "retain": 10,
+                  "retain": 12,
                   "cap": 0,
                   "exclude": 0,
-                  "retain_range_violation": 1
+                  "retain_range_violation": 0
                 },
                 "outlier_method": "range_and_distribution_dual"
               },
@@ -1050,9 +1074,8 @@
                   "excluded_unit": 1
                 },
                 "outlier_action_counts": {
-                  "na": 121,
-                  "retain": 10,
-                  "retain_range_violation": 1
+                  "na": 120,
+                  "retain": 12
                 },
                 "nonzero_canonical_units": 118
               },
@@ -1105,7 +1128,7 @@
         "quality_report_reconciliation": {
           "claims_found": 16,
           "checked": 16,
-          "mismatch_count": 0,
+          "mismatch_count": 1,
           "rows": [
             {
               "analyte": "TSS",
@@ -1183,9 +1206,9 @@
               "analyte": "COD",
               "metric": "observed_rows",
               "stated": 11.0,
-              "computed": 11.0,
-              "diff": 0.0,
-              "match": true,
+              "computed": 10.0,
+              "diff": -1.0,
+              "match": false,
               "source": "quality_report.md"
             },
             {
@@ -1252,16 +1275,26 @@
               "source": "quality_report.md"
             }
           ],
-          "mismatches": [],
+          "mismatches": [
+            {
+              "analyte": "COD",
+              "metric": "observed_rows",
+              "stated": 11.0,
+              "computed": 10.0,
+              "diff": -1.0,
+              "match": false,
+              "source": "quality_report.md"
+            }
+          ],
           "note": "声明值来自质量报告，computed 来自清洗表；不一致不代表清洗错，但必须逐条解释"
         },
         "independent_recompute": {
           "rows_checked": 16,
           "rows_passed": 16,
           "claims_found": 16,
-          "mismatch_count": 0,
-          "recomputed_mismatch_count": 0,
-          "flag_emitted": false
+          "mismatch_count": 1,
+          "recomputed_mismatch_count": 1,
+          "flag_emitted": true
         },
         "consistency": {
           "status": "pass",
@@ -1462,20 +1495,23 @@
               "decisions": {
                 "level_counts_by_analyte": {
                   "PH": {
-                    "observed": 43,
+                    "observed": 42,
                     "not_measured": 4,
-                    "entry_missing": 1
+                    "entry_missing": 1,
+                    "invalid_range": 1
                   },
                   "NO3-N": {
-                    "observed": 43,
+                    "observed": 41,
                     "below_lod": 2,
+                    "invalid_range": 2,
                     "not_measured": 2,
                     "entry_missing": 1
                   },
                   "NH4-N": {
-                    "observed": 41,
+                    "observed": 40,
                     "below_lod": 5,
-                    "entry_missing": 2
+                    "entry_missing": 2,
+                    "invalid_range": 1
                   },
                   "TP": {
                     "observed": 41,
@@ -1489,10 +1525,11 @@
                     "not_measured": 1
                   },
                   "TSS": {
-                    "observed": 40,
+                    "observed": 39,
                     "true_zero": 3,
-                    "below_lod": 2,
                     "entry_missing": 2,
+                    "below_lod": 2,
+                    "invalid_range": 1,
                     "not_measured": 1
                   },
                   "CU": {
@@ -1518,18 +1555,20 @@
                     "not_measured": 4
                   },
                   "TURB": {
-                    "observed": 35,
+                    "observed": 34,
                     "true_zero": 5,
                     "entry_missing": 4,
                     "below_lod": 3,
+                    "invalid_range": 1,
                     "not_measured": 1
                   }
                 },
                 "level_totals": {
                   "below_lod": 30,
                   "entry_missing": 36,
+                  "invalid_range": 6,
                   "not_measured": 18,
-                  "observed": 436,
+                  "observed": 430,
                   "true_zero": 8
                 },
                 "unmapped_tokens": {
@@ -1544,7 +1583,7 @@
                 "allow_impute": false
               },
               "after": {
-                "observed_rows": 436,
+                "observed_rows": 430,
                 "true_zero_rows": 8,
                 "below_lod_rows": 30,
                 "not_measured_rows": 18,
@@ -1588,12 +1627,12 @@
                 "excluded_unit_rows": 5,
                 "invalid_range_rows": 6,
                 "unresolved_unit_rows": 5,
-                "outlier_flagged": 42,
+                "outlier_flagged": 39,
                 "outlier_counts": {
-                  "retain": 36,
+                  "retain": 39,
                   "cap": 0,
                   "exclude": 0,
-                  "retain_range_violation": 6
+                  "retain_range_violation": 0
                 },
                 "outlier_method": "range_and_distribution_dual"
               },
@@ -1606,9 +1645,8 @@
                   "excluded_unit": 5
                 },
                 "outlier_action_counts": {
-                  "na": 486,
-                  "retain": 36,
-                  "retain_range_violation": 6
+                  "na": 489,
+                  "retain": 39
                 },
                 "nonzero_canonical_units": 439
               },
@@ -1676,8 +1714,8 @@
               "analyte": "TSS",
               "metric": "observed_rows",
               "stated": 41.0,
-              "computed": 40.0,
-              "diff": -1.0,
+              "computed": 39.0,
+              "diff": -2.0,
               "match": false,
               "source": "quality_report.md"
             },
@@ -1813,8 +1851,8 @@
               "analyte": "TSS",
               "metric": "observed_rows",
               "stated": 41.0,
-              "computed": 40.0,
-              "diff": -1.0,
+              "computed": 39.0,
+              "diff": -2.0,
               "match": false,
               "source": "quality_report.md"
             }

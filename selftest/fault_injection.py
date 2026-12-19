@@ -1,5 +1,6 @@
-"""异常分支注入测试：零字节空表、仅表头、GB18030 编码、日期全不可解析、
-全列缺失、文件损坏、单位不明、主键冲突、缺登记表、无契约、混合类型列。
+"""异常分支注入测试：零字节空表、仅表头、GB18030 编码、无 BOM UTF-16、
+只读输入、日期全不可解析、全列缺失、文件损坏、单位不明、主键冲突、缺登记表、
+无契约、混合类型列。
 
 每个场景都必须：进程不崩溃（无未捕获 traceback）、产出合法 result.json、
 给出明确 status 与可追溯日志。任一条不满足即判定该场景失败。
@@ -166,6 +167,80 @@ def scenario_encoding_gbk(workdir: Path) -> dict:
         "clean_rows": rows,
         "input_rows": expected_rows,
         "replacement_chars": mojibake,
+        "rc": proc["rc"],
+    }
+
+
+def scenario_encoding_utf16_nobom(workdir: Path) -> dict:
+    """无 BOM 的 UTF-16-LE 表：应按 NUL 分布识别为 utf-16-le 并正确读出中文，不得当乱码。"""
+    inp = prepare(workdir, "encoding-utf16-nobom")
+    df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
+    expected_rows = len(df)
+    import io
+
+    buf = io.StringIO()
+    df.to_csv(buf, index=False)
+    (inp / "measurements.csv").write_bytes(buf.getvalue().encode("utf-16-le"))
+    out = workdir / "encoding-utf16-nobom" / "out"
+    proc = run_pipeline(inp, out)
+    result, qc = read_outputs(out)
+    schema = json.loads((out / "schema.json").read_text(encoding="utf-8")) if (out / "schema.json").exists() else {}
+    probe = (schema.get("probes") or [{}])[0]
+    clean_csv = out / "clean.csv"
+    rows = len(pd.read_csv(clean_csv, dtype=str, keep_default_na=False)) if clean_csv.exists() else -1
+    mojibake = 0
+    if clean_csv.exists():
+        clean = pd.read_csv(clean_csv, dtype=str, keep_default_na=False)
+        joined = " ".join(clean["analyte"].astype(str).tolist()) if "analyte" in clean.columns else ""
+        mojibake = joined.count("\ufffd") + joined.count("\x00")
+    ok = (
+        proc["rc"] == 0
+        and (result or {}).get("status") == "ok"
+        and probe.get("encoding") == "utf-16-le"
+        and probe.get("utf16_without_bom") is True
+        and 0 < rows <= expected_rows
+        and mojibake == 0
+    )
+    return {
+        "scenario": "encoding_utf16_nobom",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "probed_encoding": probe.get("encoding"),
+        "utf16_without_bom": probe.get("utf16_without_bom"),
+        "clean_rows": rows,
+        "input_rows": expected_rows,
+        "mojibake_chars": mojibake,
+        "rc": proc["rc"],
+    }
+
+
+def scenario_readonly_input(workdir: Path) -> dict:
+    """只读输入目录与文件：管线只读输入，不得在输入目录写文件，且运行结果正常。"""
+    inp = prepare(workdir, "readonly-input")
+    before = sorted(p.name for p in inp.iterdir())
+    out = workdir / "readonly-input" / "out"
+    try:
+        for p in inp.iterdir():
+            p.chmod(0o444)
+        inp.chmod(0o555)
+        proc = run_pipeline(inp, out)
+    finally:
+        inp.chmod(0o755)
+        for p in inp.iterdir():
+            p.chmod(0o644)
+    result, _qc = read_outputs(out)
+    after = sorted(p.name for p in inp.iterdir())
+    ok = (
+        proc["rc"] == 0
+        and (result or {}).get("status") == "ok"
+        and before == after
+        and "Traceback (most recent call last)" not in proc["stderr_tail"]
+    )
+    return {
+        "scenario": "readonly_input",
+        "ok": ok,
+        "status": (result or {}).get("status"),
+        "input_unchanged": before == after,
         "rc": proc["rc"],
     }
 
@@ -408,6 +483,8 @@ SCENARIOS = [
     ("empty_file", scenario_empty_file),
     ("header_only", scenario_header_only),
     ("encoding_gb18030", scenario_encoding_gbk),
+    ("encoding_utf16_nobom", scenario_encoding_utf16_nobom),
+    ("readonly_input", scenario_readonly_input),
     ("date_unparsable", scenario_date_unparsable),
     ("all_missing_column", scenario_all_missing),
     ("corrupted_file", scenario_corrupted),

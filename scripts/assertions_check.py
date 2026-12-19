@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
 TMP = ROOT / "selftest" / "_assert_runs"
 
-SIX_LEVELS = {"observed", "true_zero", "below_lod", "not_measured", "entry_missing", "unknown"}
+SIX_LEVELS = {"observed", "true_zero", "below_lod", "not_measured", "entry_missing", "unknown", "invalid_range"}
 
 
 def _run(csv_text: str, extra: dict[str, str] | None = None, flags: list[str] | None = None) -> dict:
@@ -85,7 +85,7 @@ def check_missing_level_enum() -> dict:
         if idx < len(cells):
             seen.add(cells[idx].strip())
     bad = seen - SIX_LEVELS
-    return {"ok": not bad, "detail": f"越界取值: {sorted(bad)}" if bad else f"取值 {sorted(seen)} 均在六态内"}
+    return {"ok": not bad, "detail": f"越界取值: {sorted(bad)}" if bad else f"取值 {sorted(seen)} 均在七态内"}
 
 
 def check_status_enum() -> dict:
@@ -96,19 +96,28 @@ def check_status_enum() -> dict:
 
 def check_utf16_readable() -> dict:
     body = "sample_id,analyte,value_raw,unit_raw\nS-1,COD,12.5,mg/L\nS-2,COD,13.1,mg/L\n"
-    d = TMP / "utf16"
-    if d.exists():
-        shutil.rmtree(d)
-    (d / "input").mkdir(parents=True)
-    (d / "input" / "measurements.csv").write_bytes(b"\xff\xfe" + body.encode("utf-16-le"))
-    out = d / "out"
-    subprocess.run(
-        [PY, str(ROOT / "scripts" / "clean_pipeline.py"), "--input-dir", str(d / "input"), "--output-dir", str(out), "--rules", str(ROOT / "rules" / "rules.yaml")],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
-    res = json.loads((out / "result.json").read_text(encoding="utf-8"))
-    n = (res.get("rows") or {}).get("output_rows", 0)
-    return {"ok": res.get("status") in {"ok", "partial"} and n == 2, "detail": f"status={res.get('status')} rows={n}"}
+    details = {}
+    ok_all = True
+    for label, payload in (
+        ("bom", b"\xff\xfe" + body.encode("utf-16-le")),
+        ("nobom", body.encode("utf-16-le")),
+    ):
+        d = TMP / f"utf16_{label}"
+        if d.exists():
+            shutil.rmtree(d)
+        (d / "input").mkdir(parents=True)
+        (d / "input" / "measurements.csv").write_bytes(payload)
+        out = d / "out"
+        subprocess.run(
+            [PY, str(ROOT / "scripts" / "clean_pipeline.py"), "--input-dir", str(d / "input"), "--output-dir", str(out), "--rules", str(ROOT / "rules" / "rules.yaml")],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        res = json.loads((out / "result.json").read_text(encoding="utf-8"))
+        n = (res.get("rows") or {}).get("output_rows", 0)
+        ok = res.get("status") in {"ok", "partial"} and n == 2
+        ok_all = ok_all and ok
+        details[label] = f"status={res.get('status')} rows={n}"
+    return {"ok": ok_all, "detail": details}
 
 
 def check_conservative_default_on() -> dict:
@@ -141,9 +150,9 @@ CHECKS = {
 ASSERTIONS = [
     {"id": "AS-1", "claim": "登记表缺失时跳过对齐、不产出 batch 列（且不得按列名删有值列）", "checks": ["no_batch_without_register", "keep_batch_when_has_value"]},
     {"id": "AS-2", "claim": "value_stat_lower 默认不产出，只有 --emit-stat-lower 才产出", "checks": ["no_stat_lower_by_default"]},
-    {"id": "AS-3", "claim": "missing_level 只取六态，不得用空串顶替", "checks": ["missing_level_enum"]},
-    {"id": "AS-4", "claim": "对外 status 只用 ok / partial / fail 三值", "checks": ["status_enum"]},
-    {"id": "AS-5", "claim": "UTF-16 文本表可正常清洗，不被 NUL 守卫误杀", "checks": ["utf16_readable"]},
+    {"id": "AS-3", "claim": "missing_level 只取七态（含 invalid_range），不得用空串顶替", "checks": ["missing_level_enum"]},
+    {"id": "AS-4", "claim": "对外 status 只用 ok / partial / failed 三值", "checks": ["status_enum"]},
+    {"id": "AS-5", "claim": "UTF-16 文本表（含/不含 BOM）可正常清洗，不被 NUL 守卫误杀", "checks": ["utf16_readable"]},
     {"id": "AS-6", "claim": "保守模式默认开启", "checks": ["conservative_default_on"]},
     {"id": "AS-7", "claim": "requires_review 非空时 status 必须为 partial", "checks": ["review_implies_partial"]},
 ]

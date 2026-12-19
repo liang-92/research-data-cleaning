@@ -1,24 +1,24 @@
 {
   "root": ".",
   "include_generated": false,
-  "included_files": 48,
+  "included_files": 49,
   "self_report_excluded": "compliance.json",
   "self_report_note": "计数不含本报告自身；包内文件总数 = included_files + 1",
   "excluded_generated_files": 0,
   "excluded_sample": [],
   "checks": {
     "file_count": {
-      "value": 48,
+      "value": 49,
       "limit": 50,
       "ok": true
     },
     "largest_file": {
-      "value": 123106,
+      "value": 123494,
       "limit": 512000,
       "ok": true
     },
     "total_bytes": {
-      "value": 710521,
+      "value": 713595,
       "limit": 2097152,
       "ok": true
     },
@@ -39,8 +39,8 @@
       "ok": true,
       "detail": {
         "exists": true,
-        "bytes": 15684,
-        "within_8kb": false,
+        "bytes": 6218,
+        "within_8kb": true,
         "note_8kb": "8KB 是内部建议值，不是平台合规线；硬限为 500KB/文件、2MB/总量",
         "fields": [
           "description",
@@ -48,14 +48,13 @@
         ],
         "name": "research-data-cleaning",
         "description_chars": 93,
-        "warn": "SKILL.md 超过 8KB 建议值（不影响合规）",
         "valid": true,
         "problems": []
       }
     },
     "doc_matches_code": {
       "ok": true,
-      "checked_scripts": 16,
+      "checked_scripts": 12,
       "issues": []
     },
     "assertions": {
@@ -69,12 +68,17 @@
   "files": [
     {
       "file": "CHANGELOG.md",
-      "bytes": 17940,
+      "bytes": 19673,
+      "utf8": true
+    },
+    {
+      "file": "GITHUB_URL.txt",
+      "bytes": 51,
       "utf8": true
     },
     {
       "file": "LIMITS.md",
-      "bytes": 6225,
+      "bytes": 6483,
       "utf8": true
     },
     {
@@ -84,7 +88,7 @@
     },
     {
       "file": "RUBRIC.md",
-      "bytes": 14751,
+      "bytes": 15060,
       "utf8": true
     },
     {
@@ -94,17 +98,17 @@
     },
     {
       "file": "SKILL.md",
-      "bytes": 15684,
+      "bytes": 6218,
       "utf8": true
     },
     {
       "file": "SUBMISSION.md",
-      "bytes": 15490,
+      "bytes": 15666,
       "utf8": true
     },
     {
       "file": "USAGE.md",
-      "bytes": 4961,
+      "bytes": 10048,
       "utf8": true
     },
     {
@@ -144,7 +148,7 @@
     },
     {
       "file": "gain_report.json",
-      "bytes": 8457,
+      "bytes": 8491,
       "utf8": true
     },
     {
@@ -164,12 +168,12 @@
     },
     {
       "file": "scripts/assertions_check.py",
-      "bytes": 8627,
+      "bytes": 8971,
       "utf8": true
     },
     {
       "file": "scripts/clean_pipeline.py",
-      "bytes": 123106,
+      "bytes": 123494,
       "utf8": true
     },
     {
@@ -194,7 +198,7 @@
     },
     {
       "file": "scripts/io_probe.py",
-      "bytes": 9101,
+      "bytes": 10839,
       "utf8": true
     },
     {
@@ -209,7 +213,7 @@
     },
     {
       "file": "selftest/baseline_compare.py",
-      "bytes": 14741,
+      "bytes": 15123,
       "utf8": true
     },
     {
@@ -234,12 +238,12 @@
     },
     {
       "file": "selftest/fault_injection.py",
-      "bytes": 18106,
+      "bytes": 21077,
       "utf8": true
     },
     {
       "file": "selftest/fault_report.json",
-      "bytes": 2240,
+      "bytes": 2523,
       "utf8": true
     },
     {
@@ -279,7 +283,7 @@
     },
     {
       "file": "selftest/quality_report.json",
-      "bytes": 60674,
+      "bytes": 59981,
       "utf8": true
     },
     {
@@ -299,7 +303,7 @@
     },
     {
       "file": "selftest/test_report.json",
-      "bytes": 19935,
+      "bytes": 19414,
       "utf8": true
     },
     {
