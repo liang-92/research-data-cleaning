@@ -335,6 +335,7 @@ def main() -> int:
 
     report = {
         "scope": "同一批合成夹具（selftest/fixtures）上，naive 基线与 research-data-cleaning 的逐键对比",
+        "package_version": "0.8.8",
         "arm_type": "non_agent_script_baseline",
         "real_agent_arm": False,
         "use_gain_local": 0,

@@ -154,6 +154,17 @@ def declaration_consistency(root: Path) -> dict:
     return {"checked": len(referenced), "issues": issues}
 
 
+def _package_version(root: Path) -> str | None:
+    p = root / "CHANGELOG.md"
+    if not p.exists():
+        return None
+    text = p.read_text(encoding="utf-8", errors="replace")
+    versions = re.findall(r"^##\s+v?(\d+\.\d+\.\d+)", text, re.M)
+    if not versions:
+        return None
+    return max(versions, key=lambda v: tuple(int(x) for x in v.split(".")))
+
+
 def _assertions_summary(root: Path) -> dict:
     """把 assertions.json 的结果并入合规结论。
 
@@ -257,6 +268,7 @@ def main() -> int:
 
     report = {
         "root": ".",
+        "package_version": _package_version(root),
         "include_generated": args.include_generated,
         "included_files": len(included),
         "self_report_excluded": self_rel,

@@ -1,5 +1,6 @@
 {
   "root": ".",
+  "package_version": "0.8.8",
   "include_generated": false,
   "included_files": 49,
   "self_report_excluded": "compliance.json",
@@ -18,7 +19,7 @@
       "ok": true
     },
     "total_bytes": {
-      "value": 715116,
+      "value": 715730,
       "limit": 2097152,
       "ok": true
     },
@@ -68,7 +69,7 @@
   "files": [
     {
       "file": "CHANGELOG.md",
-      "bytes": 20545,
+      "bytes": 21006,
       "utf8": true
     },
     {
@@ -83,12 +84,12 @@
     },
     {
       "file": "README.md",
-      "bytes": 4056,
+      "bytes": 4048,
       "utf8": true
     },
     {
       "file": "RUBRIC.md",
-      "bytes": 15081,
+      "bytes": 14998,
       "utf8": true
     },
     {
@@ -103,12 +104,12 @@
     },
     {
       "file": "SUBMISSION.md",
-      "bytes": 15758,
+      "bytes": 15521,
       "utf8": true
     },
     {
       "file": "USAGE.md",
-      "bytes": 10280,
+      "bytes": 10279,
       "utf8": true
     },
     {
@@ -148,7 +149,7 @@
     },
     {
       "file": "gain_report.json",
-      "bytes": 8534,
+      "bytes": 8564,
       "utf8": true
     },
     {
@@ -178,7 +179,7 @@
     },
     {
       "file": "scripts/compliance_check.py",
-      "bytes": 11511,
+      "bytes": 11927,
       "utf8": true
     },
     {
@@ -213,7 +214,7 @@
     },
     {
       "file": "selftest/baseline_compare.py",
-      "bytes": 15177,
+      "bytes": 15213,
       "utf8": true
     },
     {

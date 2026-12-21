@@ -110,13 +110,13 @@ Linux 实跑通过（Python 3.12.11）：selftest 9/9、独立重算 3540 键 0 
 ## 提交字段
 
 - 作品入口：包根 `SKILL.md`
-- 外部仓库链接：根目录 `GITHUB_URL.txt` 首行为公开仓库 `https://github.com/liang-92/research-data-cleaning`（未登录可打开）；上一轮 v0.8.6 已同步公开仓库并逐文件回读一致（HEAD 3b09177d5ab1），本包 v0.8.7 收尾修订由主控统一发布
-- 版本：本包为 v0.8.7（基于 v0.8.6 清理过期 GitHub 同步陈述、补 usage_gain 未验证字段并保持清洗语义与 50 文件上限不回退；包内 50 个文本文件，含 compliance.json）
+- 外部仓库链接：根目录 `GITHUB_URL.txt` 首行为公开仓库 `https://github.com/liang-92/research-data-cleaning`；版本与发布信息以 `CHANGELOG.md` 和仓库 main 分支为准
+- 版本：本包为 v0.8.8（基于 v0.8.7 将文档发布口径改为中性表述、清理会过期的仓库状态描述并保持清洗语义与 50 文件上限不回退；包内 50 个文本文件，含 compliance.json）
 - 评分维度与产物的逐行对应见 `RUBRIC.md`，本文不重复自述
 
 ## 0.8.4 — 2026-12-17（提升轮：五类清洗证据与独立重算）
 
-本轮只补真实效果证据与附加审计字段，**不改主命令 `status` 判定、不改 `ok/partial/fail` 口径、不回退 v0.8.3**；未提交平台、未填表，GitHub 发布状态以统一同步清单为准。
+本轮只补真实效果证据与附加审计字段，**不改主命令 `status` 判定、不改 `ok/partial/fail` 口径、不回退 v0.8.3**。
 
 - **五类清洗处理逐行/汇总双账**：`clean_pipeline.py` 新增 `build_cleaning_decisions()`，在最终 `clean_out/rejects` 生成后写出 `qc_report.json["cleaning_decisions"]`（五类固定 `01_encoding_and_structure`、`02_key_normalization_and_alignment`、`03_missing_level_classification`、`04_unit_range_and_outlier`、`05_date_normalization_and_dedup` 的 before/after 汇总）与逐行明细 `decisions.csv`（22 列，唯一 `decision_id`，含主键/值/缺失/单位/异常/日期/去重 before/after 与 `final_decision`）；两者加入 `manifest.outputs` 与 `result.outputs`。三固定夹具行数：536→528、137→132、540→528，输入结构剔除均为 2。
 - **质量报告独立重算对账**：三夹具 `input/quality_report.md` 共写入 50 条声明值；`consistency_check.py` 与 `quality_rating.py` 各自从 `clean.csv` 独立重算并逐条打 `.recomputed` 与 `.match_flag`。case-01 18/18、case-02 16/16 全匹配；case-03 16 条中 1 处故意偏差（`TSS.observed_rows` 声明 41、重算 40）被识别写入 `flags`，不改变 `result.status=ok`。
@@ -130,4 +130,4 @@ Linux 实跑通过（Python 3.12.11）：selftest 9/9、独立重算 3540 键 0 
 - **P0：契约枚举与失败出口**。`scripts/contract_guard.py` 的默认状态枚举改为 `["ok","partial","failed"]`；`normalize_contract()` 同时解析 fields 列表、JSON Schema 与仅含 `required` 的契约；新增 `status_enum()`/`complete_result()`/`validate_result()`，从 `case.json#output_contract` 动态读取枚举，成功与失败出口都补齐必填字段及类型，失败统一写 `status="failed"` 并落合法 `result.json`。`clean_pipeline.py` 的 blocked、空表、正常返回、顶层异常与 `main()` 兜底均调用 `complete_result()`；`a0_h2_badcols_b5d2` 返回 `{"status":"failed"}` 且严格契约校验通过。
 - **P1：正数可解析值先量程判定**。`scripts/normalize.py` 新增 `is_entry_missing_token()`：正的可解析数值不默认命中 `entry_missing`，负数哨兵（`-999/-999.0/-9999`）仍按缺失；`rules/rules.yaml` 移除 `entry_missing.tokens` 中的 `"9999"`，增加 `positive_numeric_tokens: []` 与依据说明；`clean_pipeline.py` 超限时写入 `invalid_range`、`out_of_range` 两个 qc flag、`missing_level="invalid_range"`、`status="invalid_range"`，保留原值供复核；`consistency_check.py` 的 `ALLOWED_LEVELS` 与自洽检查同步支持 `invalid_range`。`a0-b2-units-conflict` 的 X-2 TP=9999 已改为 `invalid_range`，`a0-p1-river` 的 -999 保持 `entry_missing`。
 - **回归**：三夹具自测 9/9、独立重算 3540 键 0 差异、11 类故障注入 11/11、输入形态 11/11、schema 变体 11/11、goldless 2/2、use_cases 3/3 均通过；最终以干净解压副本及独立回归证据目录为准。
-- **文档**：`SKILL.md` 失败状态统一为 `failed` 并补充 `invalid_range` 说明；`SCHEMA_ASSUMPTIONS.md` 去除 `9999` 哨兵条目；包内 49 个文本文件，无 `__pycache__`/临时日志/二进制证据；未提交平台、未填表，GitHub 发布状态以统一同步清单为准。
+- **文档**：`SKILL.md` 失败状态统一为 `failed` 并补充 `invalid_range` 说明；`SCHEMA_ASSUMPTIONS.md` 去除 `9999` 哨兵条目；包内 49 个文本文件，无 `__pycache__`/临时日志/二进制证据。

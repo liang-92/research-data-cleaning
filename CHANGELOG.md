@@ -163,7 +163,7 @@
 - `consistency_check.py` 新增 result/rejects/manifest 账目互证、质量报告声明值从 clean.csv 独立重算（逐条 `.recomputed/.match_flag`、与 `result.reconciliation/flags` 一致）、五类决策汇总与 decisions.csv 逐行核对；基础 77 项 + 重算 38–42 项 + 决策 16 项 = 每例 109–113 项；新增 `--negative-test` 5 类定向篡改全部拦截（15/15）。
 - `selftest/build_mock_cases.py` 为三夹具生成 `input/quality_report.md`（case-01 18 条、case-02 16 条全匹配；case-03 16 条含 1 处故意偏差 TSS observed_rows 41 vs 40）；`selftest/quality_rating.py` 改临时目录运行并写 `cleaning_audit`（baseline 1.83 → skill 4.75，claims 50/50，consistency 331/331，negative 15/15）。
 - 报告刷新：`selftest/test_report.json` 9/9、`selftest/fault_report.json` 11/11、`selftest/quality_report.json`、根 `gain_report.json`；`RUBRIC.md` 补五维得分差距审计、覆盖矩阵、三案 before/after 与公开来源调研记录；`SKILL.md`/`SUBMISSION.md`/`README.md` 同步 9 产物与命令。
-- 包内仍 50 个文本文件；未提交平台、未填表，GitHub 发布状态以统一同步清单为准。
+- 包内仍 50 个文本文件。
 
 ## 0.8.5 — 2026-12-18（最终复核 P0/P1 修复）
 
@@ -172,20 +172,27 @@
 - `scripts/normalize.py` + `rules/rules.yaml`：`entry_missing` 移除 `"9999"`，正的可解析数值先走量程判定，新增 `positive_numeric_tokens: []` 与依据；`-999` 等负数哨兵保持 `entry_missing`。
 - `scripts/consistency_check.py`：`ALLOWED_LEVELS` 增加 `invalid_range`，缺失级别自洽检查同步适配。
 - `selftest/*`：契约 status 期望统一 `failed`；独立重算新增单位感知量程判定；goldless 在干净副本无夹具时临时生成夹具并在用后清理；包内自测全部通过。
-- 包内 49 个文本文件；未提交平台、未填表，GitHub 发布状态以统一同步清单为准。
+- 包内 49 个文本文件。
 
 ## 0.8.6 — 2026-12-19（回归加固：GitHub 入口、SKILL 压缩、无 BOM UTF-16 与过度 partial 修正）
 
-- 根目录新增 `GITHUB_URL.txt`（第 50 个文件），首行为公开仓库 URL；该版本已同步公开仓库并逐文件回读一致（HEAD 3b09177d5ab1）。
+- 根目录新增 `GITHUB_URL.txt`（第 50 个文件），首行为公开仓库 URL。
 - `scripts/io_probe.py`/`read_table()`：无 BOM 且字节流符合 NUL 奇偶规律时识别 UTF-16-LE/BE，记录 `utf16_without_bom=true`、`encoding_source=nul_pattern`；不规则 NUL 仍显式 `binary_content` 失败；`LIMITS.md`/`SKILL.md`/`USAGE.md` 统一表述。
 - `scripts/clean_pipeline.py`：未知分析物比例先按 `key_normalization.analyte.alias` 归一后与标准字典比对；`a0-p2-effluent`（本可对齐并保留质量提示）与 `a0-p3-lake` 不再过度降级，`status=ok`，LOD/不插补 uncertainties 原样保留。
 - `scripts/assertions_check.py`：AS-4 三状态枚举、AS-5 声明并实测无 BOM UTF-16、七态缺失等级含 `invalid_range`；`selftest/fault_injection.py` 扩为 13 类（新增无 BOM UTF-16、只读输入）。
 - `selftest/baseline_compare.py`：`gain_report.json` 明确 `arm_type=non_agent_script_baseline`、`real_agent_arm=false`、`use_gain_local=0`、`use_gain_status=unverified`；无真实双 Agent 臂时不计增益。
 - `SKILL.md` 压缩：长表、边界说明与自测矩阵迁到 `USAGE.md`/`LIMITS.md`，保留主流程、命令、输入输出契约与失败出口，控制 ≤7500 B。
-- 外部新增 7 边界夹具（无 BOM UTF-16、GB18030、全列缺失、未知单位、主键冲突、损坏 CSV、只读输入）并独立重复回归；未提交平台、未填表；包内 50 个文本文件。
+- 外部新增 7 边界夹具（无 BOM UTF-16、GB18030、全列缺失、未知单位、主键冲突、损坏 CSV、只读输入）并独立重复回归；包内 50 个文本文件。
 
 ## 0.8.7 — 2026-12-19（窄范围收尾：文档现状清理与增益标注）
 
-- 清理 `SUBMISSION.md`、`RUBRIC.md`、`USAGE.md`、`CHANGELOG.md` 中已过期的 GitHub 同步陈述，统一为真实现状：公开仓库可访问，上一轮 v0.8.6 已同步并逐文件回读一致（HEAD 3b09177d5ab1），本包 v0.8.7 收尾修订由主控统一发布。
+- 统一 `SUBMISSION.md`、`RUBRIC.md`、`USAGE.md`、`CHANGELOG.md` 的公开仓库入口表述，保留根目录 `GITHUB_URL.txt`。
 - `selftest/baseline_compare.py` 与根 `gain_report.json` 新增 `usage_gain=0`、`usage_gain_status=unverified`，保持 `arm_type=non_agent_script_baseline`、`real_agent_arm=false`、`use_gain_local=0`、`use_gain_status=unverified`；真实同模型同权限同预算双 Agent 臂仍缺失，不把脚本基线写成 Agent 增益。
 - 清洗脚本、p2/p3 契约、`fault_injection`、无 BOM UTF-16、SKILL frontmatter 与 50 文件上限保持零回退；`compliance.json` 按最终文件重生成。
+
+## 0.8.8 — 2026-12-20（文档发布口径中性化）
+
+- 全包文档清理会随发布时点过期的仓库与流程状态描述，移除远端状态断言与 commit 记录；统一为“版本与发布信息以 `CHANGELOG.md` 和仓库 main 分支为准”，保留 `GITHUB_URL.txt` 与公开仓库地址，不写入无法核实的 commit。
+- 当前版本引用更新至 v0.8.8；`scripts/compliance_check.py` 与 `selftest/baseline_compare.py` 生成的报告增加 `package_version` 字段，`compliance.json` 与 `gain_report.json` 同步更新。
+- `gain_report.json` 继续标注 `arm_type=non_agent_script_baseline`、`real_agent_arm=false`、`usage_gain=0`、`usage_gain_status=unverified`；真实同模型同权限同预算双 Agent 臂仍未验证。
+- 清洗脚本、规则、契约、边界夹具、`SKILL.md` 主流程与 50 文件上限保持零回退。
