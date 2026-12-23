@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """独立第二实现：不复用 normalize.py / clean_pipeline.py，从脏输入重算四态判定。
 
-为什么需要它（主控第 2 条必修）：
+为什么需要它：
     夹具生成器写金标准、管线再对金标准，是闭路自证。修掉任何单点缺陷后，
     这个循环依然成立。要打破它，只能换一套代码把同一份脏输入再算一次。
 
@@ -31,8 +31,10 @@ from __future__ import annotations
 import csv
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -41,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SELFTEST = ROOT / "selftest"
 FIXTURES = SELFTEST / "fixtures"
 if not FIXTURES.exists():
-    # 交付包受 50 文件上限约束，夹具移出到包外；自测时回落查找
+    # 交付包受 50 文件上限约束；干净副本无夹具时现场生成到临时目录
     FIXTURES = ROOT.parent / "_evidence" / "fixtures_A"
 RUNS = SELFTEST / "runs"
 
@@ -391,6 +393,23 @@ def compare_case(case_dir: Path, clean_path: Path, rules: dict) -> dict:
 
 
 def main() -> int:
+    global FIXTURES
+    auto_fixtures: Path | None = None
+    if not FIXTURES.exists():
+        auto_fixtures = Path(tempfile.mkdtemp(prefix="a_indep_fixtures_"))
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "selftest" / "build_mock_cases.py"), "--out", str(auto_fixtures)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if proc.returncode != 0:
+            shutil.rmtree(auto_fixtures, ignore_errors=True)
+            print("fixtures build failed", proc.stdout, proc.stderr)
+            return 1
+        FIXTURES = auto_fixtures
+
     rules = yaml.safe_load((ROOT / "rules" / "rules.yaml").read_text(encoding="utf-8"))
     RUNS.mkdir(parents=True, exist_ok=True)
 
@@ -499,6 +518,8 @@ def main() -> int:
             )
             for d in c["diffs_sample"][:5]:
                 print("   diff", d)
+    if auto_fixtures is not None:
+        shutil.rmtree(auto_fixtures, ignore_errors=True)
     return 0 if report["status"] == "pass" else 1
 
 

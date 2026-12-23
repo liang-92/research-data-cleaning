@@ -9,7 +9,7 @@
         "value_accuracy": 1.0,
         "level_accuracy": 1.0,
         "field_completeness": 1.0,
-        "avg_seconds": 1.336
+        "avg_seconds": 2.114
       },
       {
         "case": "case-02-boundary",
@@ -19,7 +19,7 @@
         "value_accuracy": 1.0,
         "level_accuracy": 1.0,
         "field_completeness": 1.0,
-        "avg_seconds": 1.238
+        "avg_seconds": 1.922
       },
       {
         "case": "case-03-fault",
@@ -29,17 +29,20 @@
         "value_accuracy": 1.0,
         "level_accuracy": 1.0,
         "field_completeness": 1.0,
-        "avg_seconds": 1.343
+        "avg_seconds": 2.089
       }
     ],
     "overall": {
       "total_runs": 9,
       "passed_runs": 9,
       "pass_rate": 1.0,
-      "mean_seconds": 1.306,
-      "max_seconds": 1.353,
+      "mean_seconds": 2.042,
+      "max_seconds": 2.13,
       "field_completeness": 1.0,
-      "failures": []
+      "failures": [],
+      "robustness_total": 8,
+      "robustness_passed": 8,
+      "robustness_failures": []
     }
   },
   "details": [
@@ -52,22 +55,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-01-normal\"}",
-              "seconds": 0.565
+              "seconds": 0.881
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 113 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.402
+              "note": "一致性检查通过 116 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.667
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.067
+              "seconds": 0.105
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 473, \"value_ok\": 473, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 5, \"status_ok\": 5, \"register_compared\": 44, \"register_ok\": 44}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.307
+              "seconds": 0.472
             }
           },
           "metrics": {
@@ -94,7 +97,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.34,
+          "seconds_total": 2.125,
           "ok": true
         },
         {
@@ -103,22 +106,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-01-normal\"}",
-              "seconds": 0.558
+              "seconds": 0.895
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 113 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.402
+              "note": "一致性检查通过 116 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.624
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.066
+              "seconds": 0.099
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 473, \"value_ok\": 473, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 5, \"status_ok\": 5, \"register_compared\": 44, \"register_ok\": 44}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.306
+              "seconds": 0.469
             }
           },
           "metrics": {
@@ -145,7 +148,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.332,
+          "seconds_total": 2.089,
           "ok": true
         },
         {
@@ -154,22 +157,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-01-normal\"}",
-              "seconds": 0.556
+              "seconds": 0.887
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 113 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.406
+              "note": "一致性检查通过 116 条，失败 0 条；质量报告重算通过 42/42 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.647
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.065
+              "seconds": 0.103
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 473, \"value_ok\": 473, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 5, \"status_ok\": 5, \"register_compared\": 44, \"register_ok\": 44}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.309
+              "seconds": 0.493
             }
           },
           "metrics": {
@@ -196,7 +199,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.335,
+          "seconds_total": 2.129,
           "ok": true
         }
       ]
@@ -210,22 +213,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-02-boundary\"}",
-              "seconds": 0.488
+              "seconds": 0.734
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.376
+              "note": "一致性检查通过 112 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.595
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.066
+              "seconds": 0.105
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 132, \"matched_keys\": 132, \"missing_keys\": 0, \"value_compared\": 117, \"value_ok\": 117, \"level_compared\": 132, \"level_ok\": 132, \"imputed_rows\": 0, \"status_compared\": 2, \"status_ok\": 2, \"register_compared\": 0, \"register_ok\": 0}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.301
+              "seconds": 0.48
             }
           },
           "metrics": {
@@ -252,7 +255,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.231,
+          "seconds_total": 1.914,
           "ok": true
         },
         {
@@ -261,22 +264,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-02-boundary\"}",
-              "seconds": 0.486
+              "seconds": 0.746
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.378
+              "note": "一致性检查通过 112 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.597
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.065
+              "seconds": 0.101
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 132, \"matched_keys\": 132, \"missing_keys\": 0, \"value_compared\": 117, \"value_ok\": 117, \"level_compared\": 132, \"level_ok\": 132, \"imputed_rows\": 0, \"status_compared\": 2, \"status_ok\": 2, \"register_compared\": 0, \"register_ok\": 0}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.3
+              "seconds": 0.478
             }
           },
           "metrics": {
@@ -303,7 +306,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.23,
+          "seconds_total": 1.922,
           "ok": true
         },
         {
@@ -312,22 +315,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-02-boundary\"}",
-              "seconds": 0.518
+              "seconds": 0.747
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.376
+              "note": "一致性检查通过 112 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.601
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.064
+              "seconds": 0.101
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 132, \"matched_keys\": 132, \"missing_keys\": 0, \"value_compared\": 117, \"value_ok\": 117, \"level_compared\": 132, \"level_ok\": 132, \"imputed_rows\": 0, \"status_compared\": 2, \"status_ok\": 2, \"register_compared\": 0, \"register_ok\": 0}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.296
+              "seconds": 0.481
             }
           },
           "metrics": {
@@ -354,7 +357,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.254,
+          "seconds_total": 1.93,
           "ok": true
         }
       ]
@@ -368,22 +371,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-03-fault\"}",
-              "seconds": 0.55
+              "seconds": 0.892
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.401
+              "note": "一致性检查通过 112 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.634
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.066
+              "seconds": 0.1
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 433, \"value_ok\": 433, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 11, \"status_ok\": 11, \"register_compared\": 66, \"register_ok\": 66}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.308
+              "seconds": 0.474
             }
           },
           "metrics": {
@@ -410,7 +413,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.325,
+          "seconds_total": 2.101,
           "ok": true
         },
         {
@@ -419,22 +422,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-03-fault\"}",
-              "seconds": 0.575
+              "seconds": 0.873
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.404
+              "note": "一致性检查通过 112 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.668
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.067
+              "seconds": 0.108
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 433, \"value_ok\": 433, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 11, \"status_ok\": 11, \"register_compared\": 66, \"register_ok\": 66}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.305
+              "seconds": 0.481
             }
           },
           "metrics": {
@@ -461,7 +464,7 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.351,
+          "seconds_total": 2.13,
           "ok": true
         },
         {
@@ -470,22 +473,22 @@
             "pipeline": {
               "rc": 0,
               "note": "{\"status\": \"ok\", \"case_id\": \"case-03-fault\"}",
-              "seconds": 0.569
+              "seconds": 0.862
             },
             "consistency": {
               "rc": 0,
-              "note": "一致性检查通过 109 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
-              "seconds": 0.413
+              "note": "一致性检查通过 112 条，失败 0 条；质量报告重算通过 38/38 条；清洗决策检查通过 16/16 条",
+              "seconds": 0.618
             },
             "contract": {
               "rc": 0,
               "note": "{\"status\": \"pass\", \"missing\": 0}",
-              "seconds": 0.067
+              "seconds": 0.1
             },
             "evaluate": {
               "rc": 0,
               "note": "{\"counts\": {\"golden_keys\": 528, \"matched_keys\": 528, \"missing_keys\": 0, \"value_compared\": 433, \"value_ok\": 433, \"level_compared\": 528, \"level_ok\": 528, \"imputed_rows\": 0, \"status_compared\": 11, \"status_ok\": 11, \"register_compared\": 66, \"register_ok\": 66}, \"coverage\": 1.0, \"value_accuracy\": 1.0, \"level_accuracy\": 1.0, \"status_accuracy\": 1.0, \"register_accuracy\": 1.0, \"missing_samples\": [], \"passed\": true}",
-              "seconds": 0.304
+              "seconds": 0.456
             }
           },
           "metrics": {
@@ -512,10 +515,320 @@
             "first_mismatches": [],
             "passed": true
           },
-          "seconds_total": 1.353,
+          "seconds_total": 2.036,
           "ok": true
         }
       ]
+    }
+  ],
+  "robustness_regressions": [
+    {
+      "name": "nonstandard_data_csv",
+      "ok": true,
+      "details": {
+        "status": "ok",
+        "rows": 2,
+        "values": [
+          7.2,
+          7.4
+        ],
+        "rc": 0
+      }
+    },
+    {
+      "name": "nested_uppercase_no_case_default_rules",
+      "ok": true,
+      "details": {
+        "status": "ok",
+        "rows": 2,
+        "values": [
+          7.2,
+          7.4
+        ],
+        "rc": 0,
+        "case_file": {
+          "exists": false,
+          "path": null,
+          "discovery": "missing",
+          "parsed": false,
+          "error": null,
+          "key_count": 0
+        }
+      }
+    },
+    {
+      "name": "glucose_outside_dictionary_true_zero",
+      "ok": true,
+      "details": {
+        "status": "ok",
+        "values": [
+          5.2,
+          0.0
+        ],
+        "levels": [
+          "observed",
+          "true_zero"
+        ],
+        "flags": [
+          "dictionary_outside_analyte",
+          "unit_basis=observed_unconverted",
+          "unit_converted=false",
+          "dictionary_outside_analyte",
+          "zero_ambiguous_assumed_true_zero",
+          "zero_basis=default_observed_zero",
+          "unit_basis=observed_unconverted",
+          "unit_converted=false"
+        ],
+        "rc": 0
+      }
+    },
+    {
+      "name": "qc_rules_zero_not_detected_source",
+      "ok": true,
+      "details": {
+        "status": "ok",
+        "levels": [
+          "observed",
+          "below_lod"
+        ],
+        "rc": 0
+      }
+    },
+    {
+      "name": "data_dictionary_lod_impute_source",
+      "ok": true,
+      "details": {
+        "status": "ok",
+        "levels": [
+          "below_lod",
+          "observed"
+        ],
+        "rules": {
+          "display": "Glucose",
+          "source": "data_dictionary.md#L5",
+          "basis": "输入规则 source=data_dictionary.md#L5",
+          "fields": [
+            "aliases",
+            "canonical_unit",
+            "impute_max_share",
+            "impute_policy",
+            "kind",
+            "lod",
+            "valid_range",
+            "zero_is_valid",
+            "zero_policy"
+          ],
+          "field_sources": {
+            "aliases": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "aliases",
+                "value": [
+                  "Glu",
+                  "血糖"
+                ],
+                "priority": 1,
+                "effective": true
+              }
+            ],
+            "canonical_unit": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "canonical_unit",
+                "value": "mmol/L",
+                "priority": 1,
+                "effective": true
+              }
+            ],
+            "impute_max_share": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "impute_max_share",
+                "value": 0.1,
+                "priority": 1,
+                "effective": true
+              }
+            ],
+            "impute_policy": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "impute_policy",
+                "value": "batch_median",
+                "priority": 1,
+                "effective": true
+              }
+            ],
+            "kind": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "kind",
+                "value": "molar_concentration",
+                "priority": 1,
+                "effective": true
+              }
+            ],
+            "lod": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "lod",
+                "value": 0.1,
+                "priority": 1,
+                "effective": true
+              }
+            ],
+            "valid_range": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "valid_range",
+                "value": [
+                  0.0,
+                  30.0
+                ],
+                "priority": 1,
+                "effective": true
+              }
+            ],
+            "zero_is_valid": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "zero_is_valid",
+                "value": true,
+                "priority": 1,
+                "effective": true
+              }
+            ],
+            "zero_policy": [
+              {
+                "source": "data_dictionary.md#L5",
+                "file": "data_dictionary.md",
+                "rule": "zero_policy",
+                "value": "true_zero",
+                "priority": 1,
+                "effective": true
+              }
+            ]
+          },
+          "field_sources_effective": {
+            "aliases": "data_dictionary.md#L5",
+            "canonical_unit": "data_dictionary.md#L5",
+            "impute_max_share": "data_dictionary.md#L5",
+            "impute_policy": "data_dictionary.md#L5",
+            "kind": "data_dictionary.md#L5",
+            "lod": "data_dictionary.md#L5",
+            "valid_range": "data_dictionary.md#L5",
+            "zero_is_valid": "data_dictionary.md#L5",
+            "zero_policy": "data_dictionary.md#L5"
+          },
+          "aliases": [
+            "Glu",
+            "血糖"
+          ],
+          "conflicts": [],
+          "canonical_unit": "mmol/L",
+          "lod": 0.1,
+          "valid_range": [
+            0.0,
+            30.0
+          ],
+          "zero_is_valid": true,
+          "zero_policy": "true_zero",
+          "impute_policy": "batch_median",
+          "impute_max_share": 0.1,
+          "lod_from_input": true,
+          "range_from_input": true
+        },
+        "rc": 0
+      }
+    },
+    {
+      "name": "dynamic_rule_alias_array_and_external_lod_range",
+      "ok": true,
+      "details": {
+        "status": "ok",
+        "norms": [
+          "NH4-N",
+          "NH4-N",
+          "NH4-N",
+          "NH4-N",
+          "NH4-N",
+          "NH4-N",
+          "NH4-N"
+        ],
+        "levels": [
+          "below_lod",
+          "below_lod",
+          "below_lod",
+          "below_lod",
+          "observed",
+          "invalid_range",
+          "observed"
+        ],
+        "values": [
+          "",
+          "",
+          "",
+          "",
+          "1",
+          "6",
+          "1.2"
+        ],
+        "snapshot_alias": [
+          "NH4N",
+          "NH4-N",
+          "氨氮",
+          "NH4",
+          "NH4_N",
+          "ammonium"
+        ],
+        "rc": 0
+      }
+    },
+    {
+      "name": "mixed_rule_docs_field_provenance",
+      "ok": true,
+      "details": {
+        "status": "ok",
+        "analytes": [
+          "COD"
+        ],
+        "zero_policy_sources": [
+          "data_dictionary.md",
+          "qc_rules.md",
+          "work_order.md",
+          "case.json"
+        ],
+        "effective": {
+          "aliases": "case.json#rules.analytes[0]",
+          "canonical_unit": "case.json#rules.analytes[0]",
+          "kind": "case.json#rules.analytes[0]",
+          "lod": "case.json#rules.analytes[0]",
+          "zero_is_valid": "case.json#rules.analytes[0]",
+          "zero_policy": "case.json#rules.analytes[0]"
+        },
+        "conflicts": 6,
+        "rc": 0
+      }
+    },
+    {
+      "name": "docs_unknown_unit_status_sync_and_builtin_fallback",
+      "ok": true,
+      "details": {
+        "docs_ok": true,
+        "fallback_ok": true,
+        "fallback": {
+          "used": true,
+          "source": "rules/rules.yaml",
+          "note": "无输入规则文件或输入规则无可解析条目时回退内置 rules.yaml；未伪造输入来源"
+        }
+      }
     }
   ]
 }

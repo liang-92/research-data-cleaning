@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""质量对照评分（题 A）：同一份输入，naive 基线与本包各产出一份结果，四项各 1–5 分。
+"""质量对照评估：同一份输入，朴素脚本基线与本包各产出一份结果，四项各 1–5 级。
 
-为什么不用功能计数（主控第 6 条必修）：
+为什么不用单纯功能计数：
     数"有没有做假设检查""有没有出报告"只能证明流程存在，
-    证明不了做完之后输出质量更高。这里对两份**成品**打分。
+    证明不了做完之后输出质量更高。这里对两份**成品**逐项评定。
 
 四项判据（全部可复算，脚本内逐条实现）：
 
@@ -355,8 +355,8 @@ def main() -> int:
     }
 
     report = {
-        "report": "quality_rating_task_a",
-        "scale": "四项各 1-5 分",
+        "report": "quality_rating",
+        "scale": "四项各 1-5 级",
         "cases": rows,
         "average": avg,
         "cleaning_audit": {"totals": audit_totals, "cases": audit_rows},

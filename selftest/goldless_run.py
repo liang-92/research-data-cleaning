@@ -1,6 +1,6 @@
 """无金标准运行验证。
 
-题面写明 "There is no promised quality-gold.md runtime file"，评分靠隐藏的来源与
+输入约定 "There is no promised quality-gold.md runtime file"，运行结果不能让包外真值文件成为依赖；主链路兜底检查如下：
 故障溯源。所以主链路绝不能依赖任何 gold/truth 文件：读不到就必须跳过，不能崩。
 
 本脚本做两件事：

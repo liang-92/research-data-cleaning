@@ -1,7 +1,7 @@
 """提交包合规检查：文件数、体积、文本性、符号链接、凭证、SKILL.md frontmatter。
 
-平台资源红线（任务书第 1 节第 5 条）：50 个 UTF-8 文本文件、单文件 <= 500KB、
-总计 <= 2MB、无符号链接。这里逐条真实测量，不做估算。
+资源约束：50 个 UTF-8 文本文件、单文件 <= 500KB、
+总计 <= 2MB、无符号链接。这里逐条真实测量，全部逐项实测。
 
 生成物（selftest/fixtures、selftest/runs 等）默认排除：它们由脚本现场生成，
 不随包提交；排除项会写进报告，避免"看起来合规其实把夹具也算进去了"。
@@ -77,7 +77,7 @@ def check_frontmatter(root: Path) -> dict:
         "exists": True,
         "bytes": size,
         "within_8kb": size <= MAX_SKILL_BYTES,
-        "note_8kb": "8KB 是内部建议值，不是平台合规线；硬限为 500KB/文件、2MB/总量",
+        "note_8kb": "8KB 是内部建议值，硬限为 500KB/文件、2MB/总量",
     }
     if not text.startswith("---"):
         result.update({"valid": False, "reason": "缺少 frontmatter"})

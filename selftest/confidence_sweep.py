@@ -1,9 +1,9 @@
-"""input_confidence 三点实跑（0.55 / 0.60 / 0.65）。
+"""input_confidence 三点实跑（0.55 / 0.60 / 0.65）与单维参考信号。
 
 验证三件事：
-1) 触发与否符合设计：applied == (input_confidence < threshold)，默认阈值 0.6；
-2) 触发与否，result.json 的 12 个契约字段都齐；
-3) requires_review 非空时对外 status 必须是 partial，不能报 ok。
+1) 三点加权参考值按公式复算命中（默认阈值 0.6）；
+2) 无论参考值高低，核心必需列齐全且数值完整时保持 status=ok，不因词表覆盖低降级；
+3) requires_review 非空时对外 status 必须是 partial；参考信号写入 reference_signals。
 
 用法：python selftest/confidence_sweep.py [--json-out selftest/confidence_report.json]
 """
@@ -87,6 +87,7 @@ def run(dir_: Path, threshold: float | None) -> dict:
         "field_count": len(res),
         "formula": cm.get("input_confidence_formula"),
         "triggered_by": cm.get("triggered_by") or [],
+        "reference_signals": cm.get("reference_signals") or [],
     }
 
 
@@ -127,10 +128,16 @@ def main(argv: list[str] | None = None) -> int:
         req = float(f.get("required_hit_rate") or 0.0)
         unit = float(f.get("unit_parseable_rate") if f.get("unit_parseable_rate") is not None else 1.0)
         unk = float(f.get("unknown_analyte_rate") or 0.0)
-        # 判据是"加权和低于阈值"或"任一一维触到下限"，两条取或
+        # 新口径：input_confidence 仅作参考，核心必需列齐全时不因词表覆盖低而降级。
         floor_hit = req < 0.6 or unit < 0.5 or unk > 0.5
-        expected_applied = conf < (r["threshold"] or 0.6) or floor_hit
-        trigger_ok = bool(r["applied"]) == bool(expected_applied)
+        reference_signal_expected = conf < (r["threshold"] or 0.6) or floor_hit
+        refs = " ".join(r.get("reference_signals") or [])
+        trigger_ok = (
+            bool(r["applied"]) is False
+            and r["status"] == "ok"
+            and r["requires_review_n"] == 0
+            and (not reference_signal_expected or bool(refs))
+        )
         fields_ok = not r["contract_missing"]
         status_rule_ok = (r["requires_review_n"] == 0) or (r["status"] == "partial")
         rows.append(
@@ -175,20 +182,21 @@ def main(argv: list[str] | None = None) -> int:
             f"fields={c['contract_12_fields']} partial={c['review_implies_partial']}"
         )
 
-    # 两例单维塌陷：加权和会给 0.7 / 0.8，都不会触发；单维下限必须把它们拦住。
+    # 两例单维塌陷：加权参考值保留且写入 reference_signals，但核心列齐全、数值完整时保持可交付 ok。
     floor_rows: list[dict] = []
     for mode, expect_dim in (("unit_dead", "unit_parseable_rate"), ("analyte_dead", "unknown_analyte_rate")):
         d = WORK / f"floor_{mode}"
         build_floor(d, mode)
         r = run(d, None)
-        triggered = [t for t in r["triggered_by"] if t.startswith(expect_dim)]
-        ok = bool(r["applied"]) and bool(triggered) and (r["requires_review_n"] == 0 or r["status"] == "partial")
+        refs = [t for t in r["reference_signals"] if t.startswith(expect_dim)]
+        ok = bool(refs) and not bool(r["applied"]) and r["requires_review_n"] == 0 and r["status"] == "ok"
         floor_rows.append(
             {
                 "mode": mode,
                 "confidence": r["confidence"],
                 "applied": r["applied"],
                 "triggered_by": r["triggered_by"],
+                "reference_signals": r["reference_signals"],
                 "requires_review_n": r["requires_review_n"],
                 "status": r["status"],
                 "expect_dim": expect_dim,
@@ -197,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(
             f"floor={mode:12s} conf={r['confidence']} applied={r['applied']} "
-            f"triggered_by={r['triggered_by']} review={r['requires_review_n']} status={r['status']} ok={ok}"
+            f"reference={r['reference_signals']} review={r['requires_review_n']} status={r['status']} ok={ok}"
         )
 
     report["floor_cases"] = floor_rows

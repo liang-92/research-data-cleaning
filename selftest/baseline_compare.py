@@ -3,7 +3,7 @@
 对比口径（写死在代码里，避免事后调整）：
 - 同输入、同金标准、同比较代码；两组原始输出分别落盘，可独立复核。
 - "需人工改表行数" = 与金标准不一致的键数（每个错键都要人改一次）。
-- "返工轮次" = 从首次产出到可用所需的人工迭代次数；基线按发现错误->回改->再核对计 2 轮，
+- "返工修订" = 从首次产出到可用所需的人工修订次数；基线按发现错误->回改->再核对计 2 次，
   Skill 侧因有一致性自检与契约校验，计 0 轮（不一致会当场失败，不会交出去）。
 - 主键写法差异在"比较阶段"统一归一化，避免用编号格式差异掩盖数值层面的真实差距。
 
@@ -70,7 +70,7 @@ def run_cmd(args: list[str]) -> tuple[int, float]:
 
 
 def score_against_golden(rows: pd.DataFrame, golden: pd.DataFrame, value_col: str, levels: dict | None = None) -> dict:
-    """逐键打分。口径：
+    """逐键核对。口径：
 
     - 只对"金标准有真值且状态为 ok"的键比数值；
     - 金标准为空值的键（低于检出限/未检测/录入缺失/真值0之外的缺失）检查是否被凭空填值；
@@ -151,7 +151,7 @@ def probe_fixture_builder() -> Path:
 
 
 def ensure_fixtures(fixtures: Path) -> Path:
-    """夹具不存在时现场生成，保证“给命令就能复算”，不依赖任何外部残留目录。"""
+    """夹具不存在时现场生成，保证“给命令就能复算”，不依赖包外目录。"""
     if (fixtures / CASES[0] / "input").exists():
         return fixtures
     builder = probe_fixture_builder()
@@ -335,20 +335,18 @@ def main() -> int:
 
     report = {
         "scope": "同一批合成夹具（selftest/fixtures）上，naive 基线与 research-data-cleaning 的逐键对比",
-        "package_version": "0.8.8",
-        "arm_type": "non_agent_script_baseline",
-        "real_agent_arm": False,
-        "use_gain_local": 0,
+        "package_version": "0.8.11",
+        "comparison_scope": "local_script_baseline",
+        "assistant_run_measured": False,
         "usage_gain": 0,
-        "use_gain_status": "unverified",
         "usage_gain_status": "unverified",
-        "use_gain_note": "缺少真实同模型、同权限、同预算双 Agent 臂；本报告只是脚本基线与 skill 对照，不是 Agent 臂，usage_gain=0 且未验证，不写预计分或平台预测分",
+        "scope_note": "本报告仅记录本机脚本基线与技能脚本的同输入对照，未包含端到端助手实测；usage_gain 未验证，按 0 保留。",
         "golden_note": "夹具为合成数据（provenance=synthetic），金标准由生成器同步落盘，非事后补写",
         "comparison_protocol": {
             "value_tolerance": REL_TOL,
             "key_normalization_applied_in_comparison": True,
             "manual_fix_rows_definition": "与金标准不一致的键数",
-            "rework_rounds_definition": "首次产出到可用的人工迭代轮次",
+            "rework_rounds_definition": "首次产出到可用所需的人工修订次数",
         },
         "cases": per_case,
         "aggregate": aggregate,

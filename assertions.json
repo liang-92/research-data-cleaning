@@ -33,18 +33,18 @@
     },
     {
       "id": "AS-3",
-      "claim": "missing_level 只取六态，不得用空串顶替",
+      "claim": "missing_level 只取七态（含 invalid_range），不得用空串顶替",
       "ok": true,
       "detail": {
         "missing_level_enum": {
           "ok": true,
-          "detail": "取值 ['below_lod', 'entry_missing'] 均在六态内"
+          "detail": "取值 ['below_lod', 'entry_missing'] 均在七态内"
         }
       }
     },
     {
       "id": "AS-4",
-      "claim": "对外 status 只用 ok / partial / fail 三值",
+      "claim": "对外 status 只用 ok / partial / failed 三值",
       "ok": true,
       "detail": {
         "status_enum": {
@@ -55,12 +55,15 @@
     },
     {
       "id": "AS-5",
-      "claim": "UTF-16 文本表可正常清洗，不被 NUL 守卫误杀",
+      "claim": "UTF-16 文本表（含/不含 BOM）可正常清洗，不被 NUL 守卫误杀",
       "ok": true,
       "detail": {
         "utf16_readable": {
           "ok": true,
-          "detail": "status=ok rows=2"
+          "detail": {
+            "bom": "status=ok rows=2",
+            "nobom": "status=ok rows=2"
+          }
         }
       }
     },

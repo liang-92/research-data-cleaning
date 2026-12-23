@@ -204,20 +204,6 @@
       "source": "case-03-fault"
     },
     {
-      "source": "V3_unknown_tokens(分支夹具)",
-      "sample_id": "S-6",
-      "analyte": "PH",
-      "replicate": "1",
-      "value_raw": "ND",
-      "independent": "below_lod",
-      "pipeline_level": "below_lod",
-      "pipeline_value": "",
-      "value_display": "",
-      "outlier_action": "na",
-      "lod_declared": null,
-      "agree": true
-    },
-    {
       "sample_id": "S-16",
       "analyte": "TSS",
       "replicate": "R1",
@@ -426,10 +412,24 @@
       "lod_declared": 0.2,
       "agree": true,
       "source": "case-01-normal"
+    },
+    {
+      "sample_id": "S-9",
+      "analyte": "NO3-N",
+      "replicate": "R1",
+      "value_raw": "491.173",
+      "independent": "observed",
+      "pipeline_level": "observed",
+      "pipeline_value": "0.49117300000000003",
+      "value_display": "0.491173",
+      "outlier_action": "na",
+      "lod_declared": 0.05,
+      "agree": true,
+      "source": "case-01-normal"
     }
   ],
   "spot_check_zero_rows": 14,
-  "spot_check_nd_without_lod": 1,
+  "spot_check_nd_without_lod": 0,
   "cases": [
     {
       "case": "case-01-normal",
@@ -1012,11 +1012,11 @@
           "analyte": "COD",
           "replicate": "R1",
           "value_raw": "20000",
-          "independent": "observed",
-          "pipeline_level": "observed",
+          "independent": "invalid_range",
+          "pipeline_level": "invalid_range",
           "pipeline_value": "20000",
           "value_display": "20000",
-          "outlier_action": "retain_range_violation",
+          "outlier_action": "na",
           "lod_declared": 2.0,
           "agree": true
         },
@@ -1382,7 +1382,7 @@
           "value_raw": "608.903",
           "independent": "observed",
           "pipeline_level": "observed",
-          "pipeline_value": "0.60890299999999997",
+          "pipeline_value": "0.60890300000000008",
           "value_display": "0.608903",
           "outlier_action": "na",
           "lod_declared": 0.05,

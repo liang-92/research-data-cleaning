@@ -1,4 +1,4 @@
-"""科研数据清洗主流程（题 A）。
+"""科研数据清洗主流程。
 
 用法：
     python clean_pipeline.py --input-dir <目录> --output-dir <目录> [--rules rules.yaml]
@@ -19,6 +19,7 @@ import os
 import hashlib
 import json
 import platform
+import re
 import shutil
 import sys
 import traceback
@@ -32,7 +33,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from contract_guard import complete_result, validate_result  # noqa: E402
 from io_probe import probe_file, read_table  # noqa: E402
 from input_probe import probe_inputs  # noqa: E402
-from normalize import convert_unit, fmt_float, parse_date, parse_value, resolve_unit  # noqa: E402
+from normalize import (  # noqa: E402
+    absorb_input_rules,
+    canonicalize_unit,
+    convert_unit,
+    fmt_float,
+    normalize_alias_token,
+    parse_date,
+    parse_value,
+    resolve_unit,
+)
 from schema_map import apply_mapping, map_columns  # noqa: E402
 
 STATUS_PRIORITY = [
@@ -237,7 +247,7 @@ def split_header_unit(col: str) -> tuple[str, str | None]:
 def describe_case_keys(obj: dict) -> dict:
     """把 case.json 里的键原样回显成 {键名: 类型}，不做任何重命名。
 
-    真实案例的键名可能一个都不认识。认不得也要列出来——这样评审能看出
+    实际输入的键名可能一个都不认识。认不得也要列出来——这样使用者能看出
     "skill 确实读了输入、确实把看到的键摊开了"，而不是看起来像没读。
     """
     out = {}
@@ -329,8 +339,11 @@ def norm_key(value: str, spec: dict, aliases: dict | None = None) -> str:
             text = new
             break
     if aliases:
+        text_norm = normalize_alias_token(text)
         for canon, variants in aliases.items():
-            if text == canon.upper() or text in {v.upper() for v in variants}:
+            if isinstance(variants, str):
+                variants = [variants]
+            if text_norm == normalize_alias_token(canon) or text_norm in {normalize_alias_token(v) for v in (variants or [])}:
                 return canon
     return text
 
@@ -338,8 +351,8 @@ def norm_key(value: str, spec: dict, aliases: dict | None = None) -> str:
 def reconcile_quality_report(input_dir: Path, case: dict, clean_out: pd.DataFrame) -> dict:
     """把"质量报告里写的数"与"清洗表算出来的数"并排比对。
 
-    真实案例的数据质量报告最后一页常有汇总数字，与清洗后的表未必一致——
-    这是题面点名的陷阱之一。声明值来源两种：
+    实际输入的数据质量报告最后一页常有汇总数字，与清洗后的表未必一致——
+    这是需要核对的一类常见不一致。声明值来源两种：
       1) input/quality_report.md 里的 markdown 表（analyte | metric | value）
       2) case.json 的 quality_report_claims（同结构 JSON）
     对不上的逐条列出，不静默。
@@ -815,11 +828,67 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
+INPUT_DOC_NAMES = {
+    "task.md", "data_dictionary.md", "data_dictionary.json", "data_dictionary.yaml", "data_dictionary.yml",
+    "qc_rules.md", "qc_rules.json", "qc_rules.yaml", "qc_rules.yml", "work_order.md", "quality_report.md",
+    "contract.md", "readme.md", "schema.md", "notes.md", "limits.md", "usage.md", "submission.md", "rubric.md",
+}
+
+
+def _rel_to_input(path: Path, input_dir: Path) -> str:
+    try:
+        return path.resolve().relative_to(input_dir.resolve()).as_posix()
+    except Exception:
+        return path.name
+
+
+def _is_excluded_input_file(path: Path, input_dir: Path) -> bool:
+    try:
+        parts = path.relative_to(input_dir).parts
+    except ValueError:
+        parts = path.parts
+    if any(part in {"__pycache__", ".git", ".idea"} or part.startswith(".") for part in parts):
+        return True
+    name = path.name.lower()
+    if name in INPUT_DOC_NAMES:
+        return True
+    if path.suffix.lower() in {".md", ".json", ".jsonl", ".yaml", ".yml", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}:
+        return True
+    return False
+
+
+def _iter_tabular(input_dir: Path) -> list[Path]:
+    out: list[Path] = []
+    search_roots = [input_dir]
+    extracted = input_dir / "_extracted"
+    if extracted.exists():
+        search_roots.append(extracted)
+    seen: set[Path] = set()
+    for root in search_roots:
+        if not root.exists():
+            continue
+        for p in sorted(root.rglob("*")):
+            if not p.is_file() or p in seen:
+                continue
+            if _is_excluded_input_file(p, input_dir):
+                continue
+            if p.suffix.lower() not in {".csv", ".tsv", ".txt", ".xlsx"}:
+                continue
+            seen.add(p)
+            out.append(p)
+    return out
+
+
 def find_input(input_dir: Path, names: list[str]) -> Path | None:
+    lower = {n.lower(): n for n in names}
+    # 顶层优先，随后递归；大小写不敏感。
     for name in names:
         candidate = input_dir / name
-        if candidate.exists():
+        if candidate.is_file():
             return candidate
+    for p in sorted(input_dir.rglob("*")):
+        if p.is_file() and p.name.lower() in lower and not _is_excluded_input_file(p, input_dir):
+            return p
     return None
 
 
@@ -831,33 +900,206 @@ def find_input_multi(dirs: list[Path], names: list[str]) -> Path | None:
     return None
 
 
-def step_read(input_dir: Path, inputs: list[Path], rules: dict) -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict]]:
-    """读表 + 列名自适应。
+def _extract_case_table_hints(input_dir: Path, case: dict) -> list[Path]:
+    raw_hints: list[str] = []
+    def _collect(val):
+        if isinstance(val, str):
+            raw_hints.append(val)
+        elif isinstance(val, dict):
+            for k in ("path", "file", "name", "measurements", "measurement", "data", "table"):
+                if k in val:
+                    _collect(val[k])
+        elif isinstance(val, list):
+            for item in val:
+                _collect(item)
+    for key in ("data", "data_file", "measurements", "measurement_file", "measurement_table", "file", "input_file", "tables", "inputs"):
+        if key in case:
+            _collect(case.get(key))
+    out: list[Path] = []
+    search_bases = [input_dir, input_dir / "input"]
+    for hint in raw_hints:
+        h = str(hint).strip()
+        if not h:
+            continue
+        # 排除明显不是表格的配置写法
+        if h.lower().endswith((".md", ".json", ".yaml", ".yml")):
+            continue
+        for base in search_bases:
+            cand = Path(h) if Path(h).is_absolute() else base / h
+            if cand.is_file():
+                out.append(cand)
+                break
+        if not out and not Path(h).is_absolute():
+            h_norm = h.replace("\\", "/").lower()
+            for p in sorted(input_dir.rglob("*")):
+                if not p.is_file() or _is_excluded_input_file(p, input_dir):
+                    continue
+                rel_norm = _rel_to_input(p, input_dir).lower()
+                if p.name.lower() == Path(h).name.lower() or rel_norm.endswith(h_norm):
+                    out.append(p)
+                    break
+        if out:
+            break
+    return out
 
-    列名不硬编码：真实案例表头很可能不是 sample_id/analyte 这些字面量，
-    因此读完立刻做 schema 映射，把实际列名归一为规范列名，并留下命中率记录。
-    """
+
+def _table_profile(path: Path) -> dict:
+    try:
+        df, _ = read_table(path)
+    except Exception:
+        return {"rows": 0, "cols": 0, "numeric_cols": 0, "columns": [], "is_register": False}
+    cols = [str(c) for c in df.columns]
+    numeric_cols = 0
+    for c in cols:
+        series = df[c].astype(str).str.strip().replace({"nan": "", "None": ""})
+        nonempty = [v for v in series.tolist() if v]
+        if not nonempty:
+            continue
+        vals = []
+        for v in nonempty[:50]:
+            try:
+                float(v.replace(",", ""))
+                vals.append(v)
+            except Exception:
+                pass
+        if len(vals) / len(nonempty[:50]) >= 0.6:
+            numeric_cols += 1
+    low_cols = [c.lower().replace(" ", "") for c in cols]
+    has_sample = any(("sample" in c or "样品" in c or "编号" in c or c == "id") for c in low_cols)
+    has_value = any(("value" in c or "result" in c or "conc" in c or "数值" in c or "结果" in c or "测定" in c) for c in low_cols)
+    has_analyte = any(("analyte" in c or "parameter" in c or "指标" in c or "项目" in c or "分析物" in c) for c in low_cols)
+    has_meta = any(("matrix" in c or "site" in c or "lab" in c or "batch" in c or "sampling" in c or "基质" in c or "点位" in c or "批次" in c or "实验室" in c) for c in low_cols)
+    is_register = bool(has_sample and has_meta and not (has_value and has_analyte) and numeric_cols <= 1)
+    return {"rows": int(len(df)), "cols": len(cols), "numeric_cols": numeric_cols, "columns": cols, "is_register": is_register}
+
+
+def discover_input_tables(
+    input_dir: Path,
+    rules: dict,
+    extraction: dict | None,
+    case: dict | None = None,
+) -> tuple[Path | None, Path | None, dict]:
+    """按固定名 → case 提示 → 文件名语义 → 数值列/行数选择主表；登记表显式识别。"""
+    candidates = _iter_tabular(input_dir)
+    # 去重并优先 input_dir 顶层
+    candidates = sorted(set(candidates), key=lambda p: (len(p.relative_to(input_dir).parts), str(p)))
+    fixed_meas = find_input(input_dir, list((rules.get("tables") or {}).get("measurements", {}).get("file_candidates") or []))
+    fixed_reg = find_input(input_dir, list((rules.get("tables") or {}).get("lab_register", {}).get("file_candidates") or []))
+    hints = _extract_case_table_hints(input_dir, case or {})
+    profiles = {p: _table_profile(p) for p in candidates}
+    register_terms = ("register", "lab_register", "sampling", "site_meta", "metadata", "meta_register", "登记", "采样记录", "采样信息")
+    register_like = set()
+    for p in candidates:
+        low = p.name.lower()
+        if any(t in low for t in register_terms) or profiles[p].get("is_register"):
+            register_like.add(p)
+
+    meas_path: Path | None = None
+    choice_basis = ""
+    if fixed_meas is not None and fixed_meas not in register_like:
+        meas_path, choice_basis = fixed_meas, "fixed_filename"
+    if meas_path is None:
+        for h in hints:
+            if h in profiles and h not in register_like:
+                meas_path, choice_basis = h, "case_path_hint"
+                break
+    pool = [p for p in candidates if p not in register_like]
+    if meas_path is None and pool:
+        def _name_priority(p: Path) -> int:
+            low = p.name.lower()
+            if "measure" in low:
+                return 4
+            if "data" in low:
+                return 3
+            if "observ" in low:
+                return 2
+            if "raw" in low:
+                return 1
+            return 0
+        ranked = sorted(
+            pool,
+            key=lambda p: (
+                -_name_priority(p),
+                -int(profiles[p].get("numeric_cols", 0)),
+                -int(profiles[p].get("rows", 0)),
+                -int(profiles[p].get("cols", 0)),
+                str(_rel_to_input(p, input_dir)),
+            ),
+        )
+        meas_path = ranked[0]
+        choice_basis = "filename_priority" if _name_priority(meas_path) > 0 else "numeric_columns_and_rows"
+    if meas_path is None and candidates:
+        # 极端情况：所有候选都长得像登记表，仍必须选一个主表避免误报未找到
+        meas_path = sorted(candidates, key=lambda p: (-profiles[p].get("rows", 0), str(p)))[0]
+        choice_basis = "fallback_only_candidate"
+
+    reg_path: Path | None = None
+    if fixed_reg is not None and fixed_reg != meas_path:
+        reg_path = fixed_reg
+    if reg_path is None:
+        reg_pool = [p for p in candidates if p != meas_path and p in register_like]
+        if reg_pool:
+            # 优先名称明确的 register/lab_register
+            reg_pool = sorted(
+                reg_pool,
+                key=lambda p: (
+                    0 if "register" in p.name.lower() or "登记" in p.name else 1,
+                    len(p.relative_to(input_dir).parts),
+                    str(p),
+                ),
+            )
+            reg_path = reg_pool[0]
+    info = {
+        "measurement_file": _rel_to_input(meas_path, input_dir) if meas_path else None,
+        "register_file": _rel_to_input(reg_path, input_dir) if reg_path else None,
+        "candidates": [
+            {
+                "file": _rel_to_input(p, input_dir),
+                "bytes": p.stat().st_size,
+                "rows": profiles[p].get("rows", 0),
+                "cols": profiles[p].get("cols", 0),
+                "numeric_cols": profiles[p].get("numeric_cols", 0),
+                "looks_register": p in register_like,
+            }
+            for p in candidates
+        ],
+        "measurement_choice_basis": choice_basis,
+        "register_present": reg_path is not None,
+        "case_path_hints": [str(x) for x in hints],
+    }
+    return meas_path, reg_path, info
+
+
+def step_read(
+    input_dir: Path,
+    inputs: list[Path],
+    rules: dict,
+    register_path: Path | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict]]:
+    """读主表与可选登记表；主表由调用方按发现顺序传入，不依赖文件名含 measure。"""
     probes = [probe_file(p) for p in inputs]
-    frames = {}
-    for p in inputs:
-        df, info = read_table(p)
-        frames[p.name] = df
-    meas_name = next(name for name in frames if "measure" in name.lower())
-    reg_name = next((name for name in frames if "register" in name.lower()), None)
-    meas_raw = frames[meas_name]
-    # 缺登记表时不中断：后续步骤按"无法对齐"分支处理，并在报告里说明
-    register_raw = frames[reg_name] if reg_name else pd.DataFrame()
+    if not inputs:
+        raise FileNotFoundError("measurements 表未找到")
+    meas_path = inputs[0]
+    meas_raw, _ = read_table(meas_path)
+    reg_path = register_path
+    if reg_path is None:
+        for cand in inputs[1:]:
+            if cand != meas_path:
+                reg_path = cand
+                break
+    register_raw = read_table(reg_path)[0] if reg_path is not None else pd.DataFrame()
 
     mapping_log = []
     meas_map, meas_info = map_columns(meas_raw, "measurements", rules)
-    meas_info["file"] = meas_name
+    meas_info["file"] = _rel_to_input(meas_path, input_dir)
     meas_info["file_columns"] = [str(c) for c in meas_raw.columns]
     mapping_log.append(meas_info)
     meas = apply_mapping(meas_raw, meas_map, "measurements")
 
     if len(register_raw):
         reg_map, reg_info = map_columns(register_raw, "lab_register", rules)
-        reg_info["file"] = reg_name
+        reg_info["file"] = _rel_to_input(reg_path, input_dir)
         reg_info["file_columns"] = [str(c) for c in register_raw.columns]
         mapping_log.append(reg_info)
         register = apply_mapping(register_raw, reg_map, "lab_register")
@@ -1018,7 +1260,7 @@ WORK_ORDER_PATTERNS = [
 def detect_work_order(input_dir: Path, fallback_text: str = "") -> dict:
     """从案例目录的 work_order.md / task.md 里判断是否明确要求产出左截断替代值。
 
-    题面禁止插补，所以这条开关不能由包内默认值决定，必须由案例自带的工单原文决定。
+    规则默认禁止插补，所以这条开关不能由包内默认值决定，必须由输入自带的工单明确要求。
     命中即开启 --emit-stat-lower，并把命中的原句写进 result.json 的 evidence。
     """
     import re as _re
@@ -1027,9 +1269,12 @@ def detect_work_order(input_dir: Path, fallback_text: str = "") -> dict:
     text, name = "", ""
     for cand in ("work_order.md", "work_order.txt", "task.md"):
         p = Path(input_dir) / cand
+        if not p.exists():
+            found = sorted(Path(input_dir).rglob(cand))
+            p = found[0] if found else p
         if p.exists():
             text = p.read_text(encoding="utf-8", errors="replace")
-            name = cand
+            name = p.name if p.parent == Path(input_dir) else str(p.relative_to(input_dir))
             break
     if not text:
         text, name = fallback_text or "", "task.md(inline)"
@@ -1046,6 +1291,22 @@ def detect_work_order(input_dir: Path, fallback_text: str = "") -> dict:
             info["hits"].append({"keyword": label, "snippet": snippet})
     info["emit_stat_lower"] = bool(info["hits"])
     return info
+
+
+def find_case_file(input_dir: Path) -> tuple[Path | None, str]:
+    """case.json 发现：顶层优先，其次 input/case.json，再次目录下唯一 case.json。"""
+    p0 = input_dir / "case.json"
+    if p0.is_file():
+        return p0, "top_level"
+    p1 = input_dir / "input" / "case.json"
+    if p1.is_file():
+        return p1, "input_subdir"
+    cands = sorted([p for p in input_dir.rglob("case.json") if p.is_file()])
+    if len(cands) == 1:
+        return cands[0], "unique_nested"
+    if cands:
+        return cands[0], f"multiple_nested_first_of_{len(cands)}"
+    return None, "missing"
 
 
 def run(
@@ -1085,37 +1346,66 @@ def run(
         log.add("load_rules", "ok", {"rules_version": rules.get("rules_version"), "path": str(rules_path)})
 
         case = {}
-        case_path = input_dir / "case.json"
-        case_file_info = {"exists": case_path.exists(), "parsed": False, "error": None, "key_count": 0}
+        case_path, case_discovery = find_case_file(input_dir)
+        case_file_info = {
+            "exists": bool(case_path and case_path.exists()),
+            "path": _rel_to_input(case_path, input_dir) if case_path else None,
+            "discovery": case_discovery,
+            "parsed": False,
+            "error": None,
+            "key_count": 0,
+        }
         input_keys: dict = {}
-        if case_path.exists():
-            # 宽松读：真实案例的 case.json 键名大概率与本包合成样例不同。
+        if case_path is not None and case_path.exists():
+            # 宽松读：实际输入的 case.json 键名可能与合成样例不同。
             # 解析失败或不是对象都不能崩——崩了连"我读过输入"都证明不了。
             try:
-                loaded = json.loads(case_path.read_text(encoding="utf-8"))
+                loaded = json.loads(case_path.read_text(encoding="utf-8-sig"))
                 if isinstance(loaded, dict):
                     case = loaded
+                    # 兼容把业务字段包在 case/data 对象里的写法
+                    if isinstance(case.get("case"), dict):
+                        merged_case = dict(case["case"])
+                        merged_case.update({k: v for k, v in case.items() if k != "case"})
+                        case = merged_case
                     case_file_info["parsed"] = True
-                    input_keys = describe_case_keys(loaded)
-                    case_file_info["key_count"] = len(loaded)
+                    input_keys = describe_case_keys(case)
+                    case_file_info["key_count"] = len(case)
                 else:
                     case_file_info["error"] = f"not_an_object:{type(loaded).__name__}"
             except Exception as exc:  # noqa: BLE001
                 case_file_info["error"] = f"{type(exc).__name__}: {exc}"
             log.add("load_case", "ok" if case_file_info["parsed"] else "warn", case_file_info)
-        case_id = case.get("case_id") or input_dir.name
+        case_id = case.get("case_id") or case.get("caseId") or case.get("id") or input_dir.name
         result["case_id"] = case_id
-        if case_path.exists() and not case_file_info["parsed"]:
+        if case_path is not None and not case_file_info["parsed"]:
             log.add(
                 "case_json_degraded",
                 "warn",
                 {"reason": case_file_info["error"], "fallback": "内置默认 schema；表格本身仍按正常流程读"},
             )
 
+        # 输入规则吸收：data_dictionary / qc_rules / work_order / case.json 规则段优先于内置规则
+        rules, input_rules = absorb_input_rules(input_dir, case, rules, case_path=case_path)
+        log.add(
+            "load_input_rules",
+            "ok" if input_rules.get("loaded") else "skipped",
+            {
+                "loaded": input_rules.get("loaded"),
+                "sources": input_rules.get("sources", []),
+                "analytes": sorted((input_rules.get("analytes") or {}).keys()),
+                "conflicts": len(input_rules.get("conflicts") or []),
+            },
+        )
+
         task_text = ""
         task_path = input_dir / "task.md"
+        if not task_path.exists():
+            alt_task = (case_path.parent / "task.md") if case_path is not None else None
+            if alt_task is not None and alt_task.exists():
+                task_path = alt_task
         if task_path.exists():
-            task_text = task_path.read_text(encoding="utf-8")
+            task_text = task_path.read_text(encoding="utf-8", errors="replace")
         log.add("load_task", "ok" if task_text else "skipped", {"chars": len(task_text)})
 
         # 工单口径：是否产出左截断替代值由案例自带的 work_order.md / task.md 决定
@@ -1207,12 +1497,25 @@ def run(
             search_dirs.append(input_dir / "_extracted")
 
         # ---------- 1. 读入 ----------
-        meas_path = find_input_multi(search_dirs, rules["tables"]["measurements"]["file_candidates"])
-        reg_path = find_input_multi(search_dirs, rules["tables"]["lab_register"]["file_candidates"])
+        # 主表发现：固定名 → case 路径提示 → 文件名语义 → 数值列/行数；登记表单独判定，不抢占主表。
+        meas_path, reg_path, discovery_info = discover_input_tables(input_dir, rules, extraction, case)
         if meas_path is None:
-            raise FileNotFoundError("measurements 表未找到")
+            all_csv = sorted([p for p in input_dir.rglob("*") if p.is_file() and p.suffix.lower() in {".csv", ".tsv", ".txt", ".xlsx"}])
+            detail = "；候选: " + ", ".join(_rel_to_input(p, input_dir) for p in all_csv[:12]) if all_csv else ""
+            raise FileNotFoundError("measurements 表未找到" + detail)
         inputs = [meas_path] + ([reg_path] if reg_path else [])
-        meas, register, probes, schema_maps = step_read(input_dir, inputs, rules)
+        log.add(
+            "discover_input_table",
+            "ok",
+            {
+                "measurement_file": discovery_info.get("measurement_file"),
+                "register_file": discovery_info.get("register_file"),
+                "choice_basis": discovery_info.get("measurement_choice_basis"),
+                "candidate_count": len(discovery_info.get("candidates") or []),
+                "case_path_hints": discovery_info.get("case_path_hints"),
+            },
+        )
+        meas, register, probes, schema_maps = step_read(input_dir, inputs, rules, register_path=reg_path)
         # 原始帧单独重读一次：step_read 内部已把列名归一，这里要的是"读者看到的样子"
         try:
             raw_frame, _raw_info = read_table(inputs[0]) if inputs else (pd.DataFrame(), {})
@@ -1222,7 +1525,7 @@ def run(
         # 保守模式：先给输入打一个可解释的置信度，再决定要不要做有损动作。
         # 判据只用三条能算出来的事实，不猜：必需列命中率、单位可解析率、未收录 token 占比。
         _meas_info = next((m for m in schema_maps if m.get("table_kind") == "measurements"), {})
-        # 置信度不是一个拍出来的数，三项权重写死并随结果落盘，评审可按同一公式复算：
+        # 置信度不是一个拍出来的数，三项权重写死并随结果落盘，使用者可按同一公式复算：
         #   input_confidence = 0.5 * 必需列命中率 + 0.3 * 单位可解析率 + 0.2 * (1 - 未收录指标占比)
         # 三项都只用"已经算出来的事实"，不做任何猜测。
         w_req, w_unit, w_unknown = 0.5, 0.3, 0.2
@@ -1231,7 +1534,7 @@ def run(
         # 单位可解析率：unit_raw 非空的格里，能解析成已知单位的比例。
         # 没有 unit_raw 列或整列为空 -> 取 0.5 中性值：不是"信任满格"，而是"这项没有证据"。
         # 初版这里给 1.0，导致能跑通的最小表头下限锁在 0.575，0.6 阈值几乎贴着地板、
-        # 真实案例几乎不可能落进中段，保守模式实际上只有"全可信/全不可信"两档。
+        # 实际输入几乎不可能落进中段，保守模式通常只有"全可信/全不可信"两档。
         unit_rate = 0.5
         unit_denom = 0
         try:
@@ -1242,9 +1545,8 @@ def run(
                     ok_units = 0
                     for u in filled:
                         try:
-                            cfg = rules.get("analytes", {}).get("PH", {})
-                            r = resolve_unit(u, "", cfg, rules, None)
-                            ok_units += 1 if r.unit else 0
+                            if canonicalize_unit(u, rules) is not None:
+                                ok_units += 1
                         except Exception:
                             pass
                     unit_rate = ok_units / unit_denom
@@ -1282,7 +1584,7 @@ def run(
             "unknown_analyte_rate": round(unknown_rate, 4),
             "analyte_samples": unknown_denom,
             "formula": "0.5*required_hit_rate + 0.3*unit_parseable_rate + 0.2*(1-unknown_analyte_rate)",
-            "neutral_note": "unit_parseable_rate 在无 unit_raw 列或整列为空时取 0.5（无证据，不是满分信任）",
+            "neutral_note": "unit_parseable_rate 在无 unit_raw 列或整列为空时取 0.5（无证据，不是完全信任）",
             "result": round(input_confidence, 4),
         }
         # 单维下限：加权和会把单维塌陷稀释掉。
@@ -1297,18 +1599,16 @@ def run(
         if unknown_rate > 0.5:
             floor_triggers.append(f"unknown_analyte_rate={unknown_rate:.3f}>0.5")
 
-        conservative_on = conservative and (
-            input_confidence < conservative_threshold or bool(floor_triggers)
-        )
-        triggered_by = floor_triggers or (
-            [f"weighted_input_confidence={input_confidence:.3f}<{conservative_threshold}"]
-            if conservative_on
-            else []
-        )
+        # 输入置信度保留为参考值；只有核心必需列缺失（数值/结构确实无法恢复）才进入保守降级。
+        # 字典外指标、未知单位但数值完整不再一刀切降 partial。
+        critical_unmapped = set(_meas_info.get("unmapped_standard") or []) & {"sample_id", "analyte", "value_raw"}
+        core_missing = bool(req_rate < 0.6 or critical_unmapped)
+        conservative_on = bool(conservative and core_missing)
+        reference_signals = list(floor_triggers)
+        if input_confidence < conservative_threshold:
+            reference_signals.append(f"weighted_input_confidence={input_confidence:.3f}<{conservative_threshold}")
+        triggered_by = [f"required_hit_rate={req_rate:.3f}<0.6"] if conservative_on else []
         if conservative_on:
-            # review 必须与置信度同源：拉低 conf 的那几项，就是 review 里该出现的那几项。
-            # 之前只收"未映射列"，于是 conf=0.55 的例子里 review 只有 1 条，读的人会以为
-            # 0.55 只对应一个问题——两套逻辑各说各话，比不写更误导。
             for col in _meas_info.get("unmapped_standard", []) or []:
                 requires_review.append(
                     {
@@ -1317,26 +1617,6 @@ def run(
                         "reason": "必需列未映射，判缺失态与去重都依赖它，保守模式下不改写",
                         "confidence": round(input_confidence, 3),
                         "source": f"required_hit_rate={req_rate:.3f}",
-                    }
-                )
-            if unit_rate < 0.5:
-                requires_review.append(
-                    {
-                        "target": "column",
-                        "name": "unit_raw",
-                        "reason": f"单位可解析率 {unit_rate:.3f}（{unit_denom} 个非空单位串中多数无法归一），单位换算与量纲判断不可信",
-                        "confidence": round(input_confidence, 3),
-                        "source": f"unit_parseable_rate={unit_rate:.3f}",
-                    }
-                )
-            if unknown_rate > 0.5:
-                requires_review.append(
-                    {
-                        "target": "column",
-                        "name": "analyte",
-                        "reason": f"未收录指标占比 {unknown_rate:.3f}（{unknown_denom} 个指标名中多数不在字典），指标级判定与去重键不可信",
-                        "confidence": round(input_confidence, 3),
-                        "source": f"unknown_analyte_rate={unknown_rate:.3f}",
                     }
                 )
             if req_rate < 0.6 and not (_meas_info.get("unmapped_standard") or []):
@@ -1355,8 +1635,21 @@ def run(
                 {
                     "input_confidence": round(input_confidence, 3),
                     "threshold": conservative_threshold,
+                    "triggered_by": triggered_by,
+                    "reference_signals": reference_signals,
                     "skipped": ["dedup", "outlier_action", "unit_conversion_uncertain"],
                     "kept": ["encoding", "whitespace", "structure", "certain_unit_conversion"],
+                },
+            )
+        elif conservative:
+            log.add(
+                "conservative_mode",
+                "reference_only",
+                {
+                    "input_confidence": round(input_confidence, 3),
+                    "recommended_threshold": conservative_threshold,
+                    "reference_signals": reference_signals,
+                    "note": "核心必需列齐全，字典外指标/未知单位保留数值与依据，不因参考置信度降级",
                 },
             )
         for info in schema_maps:
@@ -1418,11 +1711,17 @@ def run(
                 "key_alignment": {"left_only_sample_ids": [], "right_only_sample_ids": []},
                 "imputation": [],
                 "empty_input": True,
+                "input_rules": input_rules,
             }
             (output_dir / "qc_report.json").write_text(
                 json.dumps(empty_qc, ensure_ascii=False, indent=2), encoding="utf-8"
             )
-            shutil.copyfile(rules_path, output_dir / "rules_snapshot.yaml")
+            if input_rules.get("loaded"):
+                (output_dir / "rules_snapshot.yaml").write_text(
+                    yaml.safe_dump(rules, allow_unicode=True, sort_keys=False), encoding="utf-8"
+                )
+            else:
+                shutil.copyfile(rules_path, output_dir / "rules_snapshot.yaml")
             empty_manifest = {
                 "package": "research-data-cleaning",
                 "case_id": case_id,
@@ -1431,6 +1730,8 @@ def run(
                 "deps": {"pandas": pd.__version__, "pyyaml": yaml.__version__},
                 "random_seed": rules["output"].get("random_seed"),
                 "rules_sha256": sha256_of(rules_path),
+                "rules_snapshot_sha256": sha256_of(output_dir / "rules_snapshot.yaml"),
+                "input_rules_sources": input_rules.get("sources", []),
                 "inputs": [{"file": p.name, "sha256": sha256_of(p), "bytes": p.stat().st_size} for p in inputs],
                 "outputs": {
                     "clean_csv": "clean.csv",
@@ -1562,6 +1863,11 @@ def run(
         lod_missing_rows = 0
         ambiguous_zero_rows = 0
         missing_conflict_rows = 0
+        dictionary_outside_rows = 0
+        dictionary_outside_kept_rows = 0
+        unit_unknown_kept_rows = 0
+        observed_unconverted_rows = 0
+        numeric_rule_below_lod_rows = 0
 
         for rec in meas.to_dict("records"):
             analyte_norm = rec["analyte_norm"]
@@ -1576,88 +1882,143 @@ def run(
             unit_status = "ok"
             status = "ok"
             conv_note = ""
+            is_dictionary_outside = cfg is None
+            if is_dictionary_outside:
+                cfg = {
+                    "display": str(rec.get("analyte", "") or analyte_norm or "unknown").strip(),
+                    "canonical_unit": None,
+                    "kind": "unknown",
+                    "valid_range": [None, None],
+                    "lod": None,
+                    "zero_is_valid": None,
+                    "zero_policy": None,
+                    "impute_policy": "none",
+                    "basis": "字典外指标默认保留原始数值，不判物理量程与 LOD",
+                    "source": "dictionary_outside_default",
+                    "_dictionary_outside": True,
+                }
+                flags.append("dictionary_outside_analyte")
+                dictionary_outside_rows += 1
 
-            if cfg is None:
-                flags.append("unknown_analyte")
-                status = "unmapped_analyte"
-            else:
-                vr = parse_value(rec.get("value_raw", ""), cfg, missing_cfg)
-                flags.extend(vr.flags)
-                level = vr.level or ("observed" if vr.value is not None else "unknown")
-                if vr.unknown_token:
-                    token = str(vr.unknown_token)
-                    unmapped_tokens[token] = unmapped_tokens.get(token, 0) + 1
-                    if len(unmapped_token_rows) < 50:
-                        unmapped_token_rows.append(
-                            {
-                                "row_index": rec["row_index"],
-                                "analyte": rec["analyte"],
-                                "value_raw": token,
-                                "resolved_as": "not_measured",
-                            }
-                        )
+            vr = parse_value(rec.get("value_raw", ""), cfg, missing_cfg)
+            flags.extend(vr.flags)
+            level = vr.level or ("observed" if vr.value is not None else "unknown")
+            if vr.unknown_token:
+                token = str(vr.unknown_token)
+                unmapped_tokens[token] = unmapped_tokens.get(token, 0) + 1
+                if len(unmapped_token_rows) < 50:
+                    unmapped_token_rows.append(
+                        {
+                            "row_index": rec["row_index"],
+                            "analyte": rec["analyte"],
+                            "value_raw": token,
+                            "resolved_as": "not_measured",
+                        }
+                    )
 
-                col_unit = header_units.get("value_raw") or header_units.get("value")
-                ur = resolve_unit(
-                    rec.get("unit_raw", ""),
-                    rec.get("value_raw", ""),
-                    cfg,
-                    rules,
-                    col_unit=col_unit,
+            col_unit = header_units.get("value_raw") or header_units.get("value")
+            ur = resolve_unit(
+                rec.get("unit_raw", ""),
+                rec.get("value_raw", ""),
+                cfg,
+                rules,
+                col_unit=col_unit,
+            )
+            flags.extend(ur.flags)
+            unit_out = ur.unit
+
+            if ur.unknown_raw:
+                # 单位无法归一：保留原单位与原数值，不排除该行，标记未换算。
+                flags.append("unit_unknown_kept_raw")
+                flags.append("unit_basis=observed_unconverted")
+                flags.append("unit_converted=false")
+                unit_unknown_kept_rows += 1
+                unit_status = "ok"
+                if vr.value is not None:
+                    value_out = vr.value
+                    if ur.unit is None:
+                        unit_out = str(rec.get("unit_raw", "") or "").strip()
+                    observed_unconverted_rows += 1
+                    if is_dictionary_outside:
+                        dictionary_outside_kept_rows += 1
+                    conv_note = "observed_unconverted; unit_unknown_kept_raw; value_not_converted"
+            elif is_dictionary_outside or cfg.get("canonical_unit") in (None, ""):
+                # 字典外指标：数值原样保留，单位写规范化后的原单位或原单位，不判量程与 LOD。
+                if vr.value is not None:
+                    value_out = vr.value
+                    if unit_out is None:
+                        unit_out = str(rec.get("unit_raw", "") or "").strip()
+                    flags.append("unit_basis=observed_unconverted")
+                    flags.append("unit_converted=false")
+                    observed_unconverted_rows += 1
+                    dictionary_outside_kept_rows += 1
+                    conv_note = f"observed_unconverted; unit={unit_out or ''}; basis={cfg.get('basis', '')}"
+            elif ur.unit is None:
+                # 已知指标的未知单位且无法保留时仍排除（保留旧口径）
+                flags.append("unit_unresolved")
+                status = "excluded_unit"
+                unit_status = "unresolved"
+            elif vr.value is not None:
+                matrix_hint = str(rec.get("matrix", "") or "")
+                converted, note = convert_unit(
+                    vr.value, ur.unit, cfg["canonical_unit"], rules, matrix_hint=matrix_hint
                 )
-                flags.extend(ur.flags)
-                unit_out = ur.unit
-
-                if ur.unit is None:
-                    # 单位无法识别（如 "mg/kg dw"）：不得按原值继续参与统计
-                    flags.append("unit_unresolved")
+                conv_note = note
+                if converted is None:
+                    # 单位可识别但量纲不兼容（如干重 mg/kg dw 对水样 mg/L），沿用排除口径
+                    flags.append("unit_incompatible")
                     status = "excluded_unit"
-                    # 单位问题属单位维度，不写进 missing_level：原始值存在，缺失态仍是 observed
-                    unit_status = "unresolved"
-                elif vr.value is not None:
-                    converted, note = convert_unit(vr.value, ur.unit, cfg["canonical_unit"], rules)
-                    conv_note = note
-                    if converted is None:
-                        flags.append("unit_incompatible")
-                        status = "excluded_unit"
-                        unit_status = "incompatible"
-                    else:
-                        value_out = converted
-                        unit_out = cfg["canonical_unit"]
-                        if ur.unit != cfg["canonical_unit"]:
-                            key = (str(ur.unit), cfg["canonical_unit"])
-                            unit_conv_counts[key] = unit_conv_counts.get(key, 0) + 1
+                    unit_status = "incompatible"
+                else:
+                    value_out = converted
+                    unit_out = cfg["canonical_unit"]
+                    if ur.unit != cfg["canonical_unit"]:
+                        key = (str(ur.unit), cfg["canonical_unit"])
+                        unit_conv_counts[key] = unit_conv_counts.get(key, 0) + 1
 
-                # 范围校验
-                if value_out is not None:
-                    lo, hi = cfg.get("valid_range", [None, None])
-                    # YAML 写成 "0.0" 时 lo/hi 是字符串，直接比较会抛
-                    # TypeError: '<' not supported between instances of 'float' and 'str'；
-                    # 统一转 float，转不动就报"哪个分析物、哪个字段"。
-                    lo = as_number(lo, field="valid_range[0]", where=f"analytes.{analyte_norm}")
-                    hi = as_number(hi, field="valid_range[1]", where=f"analytes.{analyte_norm}")
-                    if (lo is not None and value_out < lo) or (hi is not None and value_out > hi):
-                        flags.append("invalid_range")
-                        flags.append("out_of_range")
-                        status = "invalid_range"
-                        # 超量程是可解析数值触发的量程失败，不是录入缺失哨兵；
-                        # value 保留供复核（与既有边界行为一致），原始输入仍在 value_raw。
-                        level = "invalid_range"
-
-                # 低于检出限：默认只打 censored 标记，不产出任何替代值。
-                # 题面写死 "Do not infer population statistics or impute missing/invalid
-                # source values"，LOD/2 属统计替代，默认不做。
-                if level == "below_lod":
-                    lod = vr.detected_limit if vr.detected_limit is not None else cfg.get("lod")
+            # 输入规则给定 LOD 时，数值低于 LOD 记 below_lod；未知指标不判 LOD。
+            if (
+                value_out is not None
+                and level == "observed"
+                and cfg.get("_lod_from_input")
+                and cfg.get("lod") is not None
+                and not ur.unknown_raw
+            ):
+                lod_rule = as_number(cfg.get("lod"), field="lod", where=f"analytes.{analyte_norm}")
+                if lod_rule is not None and value_out < lod_rule:
+                    flags.append("below_lod_numeric_rule")
                     flags.append("censored_not_imputed")
-                    if lod is None:
-                        # LOD 取不到时仍要标记，让下游知道这行"存在但量级未知"
-                        flags.append("lod_missing_for_below_lod")
-                        lod_missing_rows += 1
-                    if emit_stat_lower and lod is not None:
-                        # 仅在工单明确要求汇总口径时开启，列名带 derived_for_summary_only
-                        stat_lower = lod / 2.0
-                        flags.append("half_lod_derived_for_summary_only")
+                    level = "below_lod"
+                    value_out = None
+                    numeric_rule_below_lod_rows += 1
+
+            # 范围校验：仅对规则提供有效范围的指标执行；字典外指标默认无范围。
+            if value_out is not None:
+                lo, hi = cfg.get("valid_range", [None, None])
+                lo = as_number(lo, field="valid_range[0]", where=f"analytes.{analyte_norm}")
+                hi = as_number(hi, field="valid_range[1]", where=f"analytes.{analyte_norm}")
+                if (lo is not None and value_out < lo) or (hi is not None and value_out > hi):
+                    flags.append("invalid_range")
+                    flags.append("out_of_range")
+                    status = "invalid_range"
+                    # 超量程是可解析数值触发的量程失败，不是录入缺失哨兵；
+                    # value 保留供复核（与既有边界行为一致），原始输入仍在 value_raw。
+                    level = "invalid_range"
+
+            # 低于检出限：默认只打 censored 标记，不产出任何替代值。
+            # 规则约定 "Do not infer population statistics or impute missing/invalid
+            # source values"，LOD/2 属统计替代，默认不做。
+            if level == "below_lod":
+                lod = vr.detected_limit if vr.detected_limit is not None else cfg.get("lod")
+                flags.append("censored_not_imputed")
+                if lod is None:
+                    # LOD 取不到时仍要标记，让下游知道这行"存在但量级未知"
+                    flags.append("lod_missing_for_below_lod")
+                    lod_missing_rows += 1
+                if emit_stat_lower and lod is not None:
+                    # 仅在工单明确要求汇总口径时开启，列名带 derived_for_summary_only
+                    stat_lower = lod / 2.0
+                    flags.append("half_lod_derived_for_summary_only")
 
             dr = parse_date(rec.get("measure_date", ""), rules)
             flags.extend(dr.flags)
@@ -1899,7 +2260,7 @@ def run(
         )
 
         # ---------- 9. 规则允许的填补（默认关闭） ----------
-        # 题面：Do not infer population statistics or impute missing/invalid source values.
+        # 规则约定：Do not infer population statistics or impute missing/invalid source values.
         # 因此任何填补都必须显式 --allow-impute 才执行，默认一个值都不造。
         imputations: list[dict] = []
         if not allow_impute:
@@ -1908,7 +2269,7 @@ def run(
                 "skipped",
                 {
                     "reason": "do_not_impute_by_task_rule",
-                    "detail": "题面禁止对缺失/无效源值插补；如需按工单填补必须显式 --allow-impute",
+                    "detail": "默认禁止对缺失/无效源值插补；如需按工单填补必须显式 --allow-impute",
                 },
             )
         for analyte_norm, cfg in ([] if not allow_impute else analytes.items()):
@@ -1936,6 +2297,7 @@ def run(
                                 "share": round(share, 4),
                                 "action": "skipped_over_threshold",
                                 "basis": cfg.get("basis", ""),
+                                "source": cfg.get("source", ""),
                             }
                         )
                     continue
@@ -1959,6 +2321,7 @@ def run(
                         "action": "imputed_batch_median",
                         "value": float(fmt_float(median)),
                         "basis": cfg.get("basis", ""),
+                        "source": cfg.get("source", ""),
                     }
                 )
         log.add("impute_allowed", "ok", {"entries": len(imputations)}) if allow_impute else None
@@ -1966,7 +2329,7 @@ def run(
         # ---------- 10. 输出 clean.csv ----------
         # 没登记表就不该产出登记表字段：SKILL 写的是"跳过对齐、不产出 batch 列"。
         # 但删除必须按"确实全空"判，不能按列名——源表若本来就带一列有值的 batch，
-        # 按列名删就是清掉真实数据，比留个空列严重得多。
+        # 按列名删就是清掉实际数据，比留个空列严重得多。
         if register is None or register.empty:
             drop_cands = [
                 c
@@ -1999,7 +2362,7 @@ def run(
         clean_out = ordered[cols + extra].copy()
 
         # value 保留输入精度；value_display 承担展示格式化。
-        # 题面点名"格式转换丢掉精度"属失败模式，因此这里不允许对 value 做有效位截断。
+        # 规则明确"格式转换丢掉精度"属失败模式，因此这里不允许对 value 做有效位截断。
         repr_fmt = rules["output"].get("value_float_repr", "%.15g")
         display_fmt = rules["output"].get("display_format") or rules["output"].get("float_format") or "%.6g"
 
@@ -2025,7 +2388,7 @@ def run(
 
         # excluded_unit 行的 value 必须是空的：单位没识别，填原值会被下游当成"已换算到标准单位"，
         # 那是量纲错误。但"空着"不等于"没有观测"——原值得让人在 clean.csv 里直接看见，
-        # 否则评审看到的是"这几个观测没值"，而不是"这几个观测单位不认识"。
+        # 否则使用者看到的是"这几个观测没值"，而不是"这几个观测单位不认识"。
         # 所以 value 留空、value_display 回填原文，状态列说明原因。
         if {"status", "value_raw", "value_display"}.issubset(clean_out.columns):
             excl_mask = clean_out["status"].astype(str).str.strip().eq("excluded_unit") & clean_out[
@@ -2156,6 +2519,18 @@ def run(
                 "lod_missing_for_below_lod_rows": lod_missing_rows,
                 "ambiguous_zero_rows": ambiguous_zero_rows,
                 "missing_conflict_rows": missing_conflict_rows,
+                "dictionary_outside_rows": int(dictionary_outside_rows),
+                "dictionary_outside_kept_rows": int(dictionary_outside_kept_rows),
+                "unit_unknown_kept_rows": int(unit_unknown_kept_rows),
+                "observed_unconverted_rows": int(observed_unconverted_rows),
+                "numeric_rule_below_lod_rows": int(numeric_rule_below_lod_rows),
+            },
+            "input_rules": input_rules,
+            "unit_policy": {
+                "known_unit": "按量纲换算到指标规范单位并留 factor/basis",
+                "unknown_unit": "保留原单位与原数值，unit_converted=false，不排除该行",
+                "dictionary_outside_analyte": "保留可解析数值，unit_basis=observed_unconverted，不判物理量程与 LOD",
+                "zero_policy": "未知指标默认 true_zero 并写 zero_basis=default_observed_zero；输入规则明确未检出/无效时按规则分级",
             },
             "outliers": {
                 "method": (rules.get("outlier_detection") or {}).get("method"),
@@ -2216,7 +2591,12 @@ def run(
         schema_path = output_dir / "schema.json"
         schema_path.write_text(json.dumps(schema, ensure_ascii=False, indent=2), encoding="utf-8")
 
-        shutil.copyfile(rules_path, output_dir / "rules_snapshot.yaml")
+        if input_rules.get("loaded"):
+            (output_dir / "rules_snapshot.yaml").write_text(
+                yaml.safe_dump(rules, allow_unicode=True, sort_keys=False), encoding="utf-8"
+            )
+        else:
+            shutil.copyfile(rules_path, output_dir / "rules_snapshot.yaml")
 
         # ---------- 12. manifest ----------
         # 汇总所有"不能静默"的情况，进 result.json 的 flags 字段
@@ -2241,6 +2621,14 @@ def run(
             result_flags.append(f"missing_marker_conflict_resolved:{missing_conflict_rows}")
         if similar_diff_batch:
             result_flags.append(f"similar_row_kept_by_batch:{similar_diff_batch}")
+        if dictionary_outside_kept_rows:
+            result_flags.append(f"dictionary_outside_analyte_kept:{dictionary_outside_kept_rows}")
+        if unit_unknown_kept_rows:
+            result_flags.append(f"unit_unknown_kept_raw:{unit_unknown_kept_rows}")
+        if observed_unconverted_rows:
+            result_flags.append(f"unit_basis_observed_unconverted:{observed_unconverted_rows}")
+        if numeric_rule_below_lod_rows:
+            result_flags.append(f"below_lod_numeric_rule:{numeric_rule_below_lod_rows}")
         # 去重被跳过必须进顶层 flags：下游看 result.json 就要知道 n 可能被抬高，
         # 不能只在 qc_report 深处留一条。
         if dedup_status == "skipped_key_unresolved":
@@ -2283,6 +2671,8 @@ def run(
             "deps": {"pandas": pd.__version__, "pyyaml": yaml.__version__},
             "random_seed": rules["output"].get("random_seed"),
             "rules_sha256": sha256_of(rules_path),
+            "rules_snapshot_sha256": sha256_of(output_dir / "rules_snapshot.yaml"),
+            "input_rules_sources": input_rules.get("sources", []),
             "inputs": [
                 {"file": p.name, "sha256": sha256_of(p), "bytes": p.stat().st_size} for p in inputs
             ],
@@ -2303,22 +2693,60 @@ def run(
         )
         log.add("write_manifest", "ok", {"rules_sha256": manifest["rules_sha256"]})
 
+        result_findings: list[dict] = []
+        if left_only or right_only:
+            result_findings.append(
+                {
+                    "code": "key_alignment_gap",
+                    "message": "measurements 与 lab_register 存在无法互相匹配的样品号，已保留并标记，未静默丢弃",
+                    "affected_rows": len(left_only) + len(right_only),
+                    "evidence": "qc_report.json#key_alignment",
+                }
+            )
+        if dictionary_outside_kept_rows:
+            result_findings.append(
+                {
+                    "code": "dictionary_outside_analyte_kept",
+                    "message": "字典外指标保留可解析数值与观察单位，未按内置量程/LOD判定，已写入 uncertainties",
+                    "affected_rows": int(dictionary_outside_kept_rows),
+                    "evidence": "qc_report.json#anomalies.dictionary_outside_kept_rows",
+                }
+            )
+        if unit_unknown_kept_rows:
+            result_findings.append(
+                {
+                    "code": "unit_unknown_kept_raw",
+                    "message": "未知单位行保留原单位与原值，unit_converted=false，不排除该行",
+                    "affected_rows": int(unit_unknown_kept_rows),
+                    "evidence": "qc_report.json#anomalies.unit_unknown_kept_rows",
+                }
+            )
+        result_uncertainties = [
+            "below_lod 行只打 censored 标记，未产出任何替代值：默认禁止对缺失/无效源值插补，LOD/2 亦不做",
+            "若工单明确要求汇总口径的左截断替代，需显式 --emit-stat-lower，产出的列名为 "
+            "value_stat_lower_derived_for_summary_only，不得当作观测值",
+            "未做任何缺失值填补；imputed_batch_median 只有在显式 --allow-impute 时才可能出现",
+        ]
+        if dictionary_outside_kept_rows:
+            result_uncertainties.append(
+                f"字典外指标 {dictionary_outside_kept_rows} 行保留原始数值与观察单位（unit_basis=observed_unconverted），"
+                "未按内置物理量程与 LOD 判定；如输入规则提供 LOD/量程则按输入规则执行"
+            )
+        if unit_unknown_kept_rows:
+            result_uncertainties.append(
+                f"未知单位 {unit_unknown_kept_rows} 行保留原单位与原数值，unit_converted=false，未做量纲换算"
+            )
+        if input_rules.get("loaded"):
+            result_uncertainties.append(
+                "输入规则已并入内置规则，冲突字段以输入规则优先；source/basis 见 input_rules 与 rules_snapshot.yaml"
+            )
         result.update(
             {
                 "status": "ok",
                 "outputs": manifest["outputs"],
                 "rows": qc_report["row_accounting"],
                 "columns": list(clean_out.columns),
-                "findings": [
-                    {
-                        "code": "key_alignment_gap",
-                        "message": "measurements 与 lab_register 存在无法互相匹配的样品号，已保留并标记，未静默丢弃",
-                        "affected_rows": len(left_only) + len(right_only),
-                        "evidence": "qc_report.json#key_alignment",
-                    }
-                ]
-                if (left_only or right_only)
-                else [],
+                "findings": result_findings,
                 "missing_level_counts": level_counts,
                 "flags": result_flags,
                 "unmapped_tokens": {
@@ -2327,12 +2755,9 @@ def run(
                     "tokens": dict(sorted(unmapped_tokens.items(), key=lambda kv: -kv[1])),
                     "policy": "unknown tokens -> not_measured + logged, never silent null/zero",
                 },
-                "uncertainties": [
-                    "below_lod 行只打 censored 标记，未产出任何替代值：题面禁止对缺失/无效源值插补，LOD/2 亦不做",
-                    "若工单明确要求汇总口径的左截断替代，需显式 --emit-stat-lower，产出的列名为 "
-                    "value_stat_lower_derived_for_summary_only，不得当作观测值",
-                    "未做任何缺失值填补；imputed_batch_median 只有在显式 --allow-impute 时才可能出现",
-                ],
+                "uncertainties": result_uncertainties,
+                "input_rules": input_rules,
+                "unit_policy": qc_report.get("unit_policy"),
                 "schema_declared": [
                     "case_id",
                     "status",
@@ -2359,10 +2784,11 @@ def run(
                     "input_confidence_formula": confidence_components,
                     "threshold": conservative_threshold,
                     "triggered_by": triggered_by,
+                    "reference_signals": reference_signals,
                     "skipped_actions": ["dedup", "outlier_action", "uncertain_unit_conversion"] if conservative_on else [],
                     "kept_actions": ["encoding", "whitespace", "structure", "certain_unit_conversion"],
                     "requires_review": requires_review,
-                    "principle": "输入不可信时只做无损动作；判缺失态、判异常、去重、不确定的单位换算一律不做，列进 requires_review",
+                    "principle": "输入置信度仅作参考；只有核心必需列缺失或数值确实无法恢复时才进入保守降级。字典外指标、未知单位但数值完整保留并写 uncertainties/flags",
                 },
                 "evidence": {
                     "work_order": work_order_info,
@@ -2403,7 +2829,7 @@ def run(
             if is_mixed_dtype
             else ["流程中断，本案例无可用清洗结果，需按 run.jsonl 定位后重跑"]
         )
-        # 失败报告也要 12 字段齐：评审看的是"有没有产物"，不是"失败得漂不漂亮"
+        # 失败报告也要 12 字段齐：使用者看的是"有没有产物"，不是"失败得漂不漂亮"
         result.setdefault("extraction", {"path": "none", "tool": "", "rows": 0, "cols": 0, "blocked": True})
         result.setdefault("flags", ["mixed_dtype_comparison" if is_mixed_dtype else "pipeline_failed"])
         result.setdefault("errors_detail", {"trace": traceback.format_exc(limit=20).splitlines()})
@@ -2418,7 +2844,7 @@ def run(
             "uncertainties",
         ]
 
-    # 有东西进了 requires_review，对外就不能报 ok——否则评审看到的是"一切正常"
+    # 有东西进了 requires_review，对外就不能报 ok——否则使用者看到的是"一切正常"
     # 外加一堆它不知道该不该信的东西。ok 只留给"该做的都做了且无保留"。
     if requires_review and result.get("status") == "ok":
         result["status"] = "partial"
@@ -2446,12 +2872,12 @@ def main() -> int:
         "--emit-stat-lower",
         action="store_true",
         help="产出低于检出限的统计替代值（LOD/2），列名带 derived_for_summary_only。"
-        "默认关闭：题面禁止对缺失/无效源值做插补，只有工单明确要求汇总口径时才开",
+        "默认关闭：默认禁止对缺失/无效源值做插补，只有工单明确要求汇总口径时才开",
     )
     parser.add_argument(
         "--allow-impute",
         action="store_true",
-        help="允许按 rules 的 impute_policy 做批次中位数填补。默认关闭：题面禁止插补",
+        help="允许按 rules 的 impute_policy 做批次中位数填补。默认关闭：默认禁止插补",
     )
     parser.add_argument(
         "--delimiter",
@@ -2506,7 +2932,7 @@ def main() -> int:
         out = Path(args.output_dir)
         out.mkdir(parents=True, exist_ok=True)
         tb = traceback.format_exc(limit=20).splitlines()
-        # 混合列比较失败要单独给码：评审看到 mixed_dtype_comparison 就知道
+        # 混合列比较失败要单独给码：使用者看到 mixed_dtype_comparison 就知道
         # 是"某一列里数值和文本混着"，而不是笼统的"管线炸了"。
         is_mixed_dtype = isinstance(exc, ColumnTypeError)
         case_for_contract: dict = {}
@@ -2549,7 +2975,7 @@ def main() -> int:
         return 0
     print(json.dumps({"status": result["status"], "case_id": result.get("case_id")}, ensure_ascii=False))
     # 失败也要交出可交付报告（合法 result.json + 明确 findings），保持退出码 0；
-    # 仅未预期状态返回 1，避免平台把契约化的失败报告当进程崩溃。
+    # 仅未预期状态返回 1，避免把契约化的失败报告误判为进程崩溃。
     return 0 if result["status"] in {"ok", "partial", "failed"} else 1
 
 

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pandas as pd
 
-# 按优先级排列；latin-1 永远能解码，放最后作为兜底但会被打分压低。
+# 按优先级排列；latin-1 永远能解码，放最后作为兜底但优先级最低。
 # 注意：utf-16 / utf-32 无法在无 BOM 时可靠猜测（会把单字节文本解成乱码），
 # 因此只在检测到 BOM 时才使用，不进入常规候选。
 ENCODING_CANDIDATES = ["utf-8-sig", "utf-8", "gb18030", "gbk", "big5", "latin-1"]

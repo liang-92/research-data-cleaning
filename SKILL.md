@@ -56,14 +56,14 @@ python scripts/clean_pipeline.py --input-dir /input --output-dir /app/output --r
 | PDF/图片抽取失败或分隔符识别失败 | `status=failed`，`findings` 写 `input_format_unreadable`/恢复开关；`result.json` 仍契约合法 |
 | 损坏 CSV / 二进制污染 / 非法 NUL | `status=failed`，`run.jsonl` 记错误，不输出空表冒充成功 |
 | UTF-16 文本 | 含 BOM 或 NUL 分布规律的无 BOM UTF-16-LE/BE 均可读；不规则 NUL 判 `binary_content` |
-| 单位无法识别 | 行保留，`status=excluded_unit`、`unit_status=unresolved`、`value` 留空、`value_display` 留原文与原因；不猜测换算 |
+| 单位无法识别 | 行保留且 `status=ok`、`unit_status=ok`、`value` 保留原数值、`unit` 保留原单位，写 `qc_flags=unit_unknown_kept_raw\|unit_basis=observed_unconverted\|unit_converted=false`；不猜测换算 |
 | 单指标全列缺失 | 不中断，该指标标 `entry_missing` |
 | 主键冲突/日期歧义 | 冲突记 `qc_report.key_normalization_conflicts` 并按优先级去重；日期歧义标 `date_ambiguous` 不猜 |
 | 表头完全无法识别 | 不猜 key，保留全部行并标 `unknown_analyte|dedup_skipped_key_unresolved` |
 | 登记表缺失/大量未匹配 | 跳过对齐或保留行并标 `key_unmatched_left`，不静默丢弃 |
 | 只读输入 | 仅读输入、不写输入目录，正常产出 |
 
-保守模式公式：`input_confidence = 0.5*必需列命中率 + 0.3*单位可解析率 + 0.2*(1-未收录指标占比)`；单位无证据取 0.5 中性值；任一单维下限（必需列<0.6、单位<0.5、未收录指标>0.5）触发 `requires_review`，此时对外 `status=partial`。完整边界表、保守模式细则与审计说明见 `USAGE.md`、`references/notes.md` 与 `LIMITS.md`。
+保守模式公式：`input_confidence = 0.5*必需列命中率 + 0.3*单位可解析率 + 0.2*(1-未收录指标占比)`；单位无证据取 0.5 中性值；参考信号写入 `reference_signals` 供复核；仅当核心列缺失（必需列<0.6 或缺失 sample_id/analyte/value_raw 等关键列）或数值无法恢复时触发 `requires_review`、对外 `status=partial`。字典外指标、未知单位但数值完整保持 `status=ok`，写 `dictionary_outside_analyte`、`unit_basis=observed_unconverted`、`unit_unknown_kept_raw`、`unit_converted=false` 等 flags 与 uncertainties，不因词表覆盖低降级。完整边界表、保守模式细则与审计说明见 `USAGE.md`、`references/notes.md` 与 `LIMITS.md`。
 
 ## 自查方法
 
@@ -78,4 +78,4 @@ python scripts/assertions_check.py     # 7/7
 python scripts/compliance_check.py --root .
 ```
 
-干净解压副本可直接运行；夹具缺失时由 `build_mock_cases.py` 自动重建到临时目录，不依赖包外目录。全部返回 0 且无生成物残留才算可用。五维覆盖矩阵与公开来源调研记录见 `RUBRIC.md`；数值口径见 `references/`，脚本与完整边界表见 `USAGE.md`。
+干净解压副本可直接运行；夹具缺失时由 `build_mock_cases.py` 自动重建到临时目录，不依赖包外目录。全部返回 0 且无生成物残留才算可用。质量覆盖与自测说明见 `RUBRIC.md`；数值口径见 `references/`，脚本与完整边界表见 `USAGE.md`。

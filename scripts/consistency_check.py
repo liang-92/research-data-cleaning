@@ -212,7 +212,7 @@ def check(output_dir: Path, rules_path: Path) -> dict:
     record("date_iso_format", bad_dates.empty, 0, int(len(bad_dates)))
 
     # 11) 精度：value 必须可往返，value_display 才是展示
-    # 题面要求"转换可逆或留映射表，不静默丢精度"。判据不用有效位数猜，
+    # 约定要求"转换可逆或留映射表，不静默丢精度"。判据不用有效位数猜，
     # 直接做往返：float(value) 与原始值逐位相等才通过。单位未换算（unit==unit_raw
     # 归一后相同）且有值 raw 的行，原始值就是 float(value_raw)。
     truncated = 0

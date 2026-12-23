@@ -17,7 +17,7 @@
         "status": "ok",
         "rows": 528,
         "result_exists": true,
-        "columns": 19,
+        "columns": 20,
         "log_tail": "{\"status\": \"ok\", \"case_id\": \"case-01-normal\"}"
       }
     }

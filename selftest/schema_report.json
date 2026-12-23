@@ -32,6 +32,8 @@
         "schema_low_confidence:measurements=0.25",
         "schema_unmapped_columns:sample_id,analyte,unit_raw",
         "schema_ignored_columns:C1,C2,C4,C5,C6",
+        "dictionary_outside_analyte_kept:3",
+        "unit_basis_observed_unconverted:3",
         "dedup_skipped_key_unresolved:approx_duplicate_groups=1,rows=3",
         "do_not_impute:on",
         "stat_lower:off",
@@ -82,7 +84,7 @@
         {
           "missing_level": "true_zero",
           "value": 0.0,
-          "qc_flags": "zero_ambiguous_assumed_true_zero"
+          "qc_flags": "zero_ambiguous_assumed_true_zero|zero_basis=default_observed_zero"
         }
       ]
     },
@@ -96,9 +98,9 @@
   ],
   "assert_sql": "assert not ((clean['missing_level'].isin(['below_lod','not_measured','entry_missing'])) & clean['value'].notna()).any() and not ((clean['value'] == 0) & (clean['missing_level'] != 'true_zero')).any()",
   "runs": {
-    "V1": "selftest\\schema_runs\\V1_synonym_header\\out",
-    "V2": "selftest\\schema_runs\\V2_opaque_header\\out",
-    "V3": "selftest\\schema_runs\\V3_unknown_tokens\\out",
-    "V4": "selftest\\schema_runs\\V4_ambiguous_zero\\out"
+    "V1": "selftest/schema_runs/V1_synonym_header/out",
+    "V2": "selftest/schema_runs/V2_opaque_header/out",
+    "V3": "selftest/schema_runs/V3_unknown_tokens/out",
+    "V4": "selftest/schema_runs/V4_ambiguous_zero/out"
   }
 }

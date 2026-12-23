@@ -1,4 +1,4 @@
-# rules.yaml —— 字段级清洗规则（题 A 唯一事实来源）
+# rules.yaml —— 字段级清洗规则（唯一事实来源）
 # 设计原则：脚本只执行这里写下的规则；提示词里不保存任何数值判据。
 # 每个规则项都必须能在 qc_report.json 中被追溯到 affected_rows 与 basis。
 
@@ -17,7 +17,7 @@ tables:
     primary_key: ["sample_id_norm"]
     required_columns: ["sample_id", "matrix", "site", "sampling_date", "batch", "lab"]
 
-# 表头自适应：真实案例的列名几乎不会与上面的 required_columns 字面量一致。
+# 表头自适应：实际输入的列名通常不会与上面的 required_columns 字面量完全一致。
 # 解析层不硬编码列名，按 exact -> aliases -> fuzzy -> semantic 四级匹配，
 # 命中率写进 schema.json 与 run.jsonl；低于 alert_below 时 result.json flags 告警。
 columns:
@@ -243,7 +243,7 @@ missing_tokens:
 missing_resolution_order: ["below_lod", "not_measured", "entry_missing", "true_zero"]
 
 # 低于检出限的替代值：默认关闭。
-# 题面写死 "Do not infer population statistics or impute missing/invalid source values"，
+# 规则约束："Do not infer population statistics or impute missing/invalid source values"，
 # LOD/2 在统计上就是一种替代法，即使不写回 value 列，也可能被读成插补。
 # 因此默认不产出任何替代值；仅在清洗工单明确要求"汇总口径需要左截断替代"时才用
 # --emit-stat-lower 开启，且列名带 derived_for_summary_only 后缀。
@@ -252,7 +252,7 @@ below_lod_substitution:
   enabled: false
   cli_flag: "--emit-stat-lower"
   field_when_enabled: "value_stat_lower_derived_for_summary_only"
-  basis: "题面禁止对缺失或无效源值做插补；LOD/2 属统计替代，默认不产出。工单未给出要求时不得开启（本轮未拿到工单原文，故默认关闭）。"
+  basis: "默认禁止对缺失或无效源值做插补；LOD/2 属统计替代，默认不产出。工单未给出要求时不得开启。"
 
 # ---------------------------------------------------------------
 # 5. 异常判据
@@ -270,7 +270,7 @@ outlier_detection:
   # cap 用 valid_range 与 IQR 上下界的交集盖帽，exclude 移出 value 但保留行
   action: "retain"
   actions_allowed: ["retain", "cap", "exclude"]
-  basis: "物理量程判不可能值，IQR 与 MAD 稳健 z 判离群；n<8 不判（四分位数与 MAD 不稳）。默认 retain：题面要求给出保留理由，而非删掉观测。"
+  basis: "物理量程判不可能值，IQR 与 MAD 稳健 z 判离群；n<8 不判（四分位数与 MAD 不稳）。默认 retain：保留观测并给出理由，而非直接删除。"
 
 # 不可能值（超出 valid_range）与异常值区分处理
 range_violation:

@@ -5,7 +5,7 @@
       "name": "只有图片无法解析 -> fail 而不是 0 行冒充",
       "pass": true,
       "evidence": {
-        "status": "fail",
+        "status": "failed",
         "findings": [
           {
             "code": "input_format_unreadable",
@@ -56,12 +56,12 @@
             {
               "name": "case.json",
               "suffix": ".json",
-              "bytes": 57
+              "bytes": 54
             },
             {
               "name": "table1.pdf",
               "suffix": ".pdf",
-              "bytes": 1843
+              "bytes": 1904
             }
           ],
           "formats": {
@@ -196,7 +196,7 @@
             {
               "name": "case.json",
               "suffix": ".json",
-              "bytes": 59
+              "bytes": 56
             },
             {
               "name": "measurements.xlsx",
@@ -262,19 +262,19 @@
       "name": "分隔符错导致单列 -> 报 fail/partial 并留痕，不按单列静默清洗",
       "pass": true,
       "evidence": {
-        "status": "fail",
+        "status": "failed",
         "extraction": {
           "input_dir": ".",
           "files": [
             {
               "name": "case.json",
               "suffix": ".json",
-              "bytes": 59
+              "bytes": 56
             },
             {
               "name": "measurements.csv",
               "suffix": ".csv",
-              "bytes": 69
+              "bytes": 66
             }
           ],
           "formats": {
@@ -332,7 +332,7 @@
           }
         },
         "flags": [
-          "fail:input_format"
+          "failed:input_format"
         ]
       }
     },
@@ -377,6 +377,8 @@
         "broken_status": "ok",
         "broken_case_file": {
           "exists": true,
+          "path": "case.json",
+          "discovery": "top_level",
           "parsed": false,
           "error": "JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
           "key_count": 0
@@ -389,22 +391,22 @@
       "pass": true,
       "evidence": {
         "S11a_utf16le_bom": {
-          "status": "partial",
+          "status": "ok",
           "rows": 2,
           "ok": true
         },
         "S11b_utf16be_bom": {
-          "status": "partial",
+          "status": "ok",
           "rows": 2,
           "ok": true
         },
         "S11c_utf16le_nobom": {
-          "status": "partial",
+          "status": "ok",
           "rows": 2,
           "ok": true
         },
         "S11d_binary_junk": {
-          "status": "fail",
+          "status": "failed",
           "ok": true
         }
       }

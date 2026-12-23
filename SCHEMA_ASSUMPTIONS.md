@@ -1,6 +1,6 @@
 # Schema 假设清单
 
-本包未能取到平台真实案例（本机无 Playground CLI 的 `task download`，账号侧也无法下载），因此清洗层的全部字段假设都由本文件显式列出。请对照题目 `task.md` 的字段说明逐条核对；任何一条不符，下方"若不符的后果"就是实际会发生的失效方式。
+清洗层的全部字段假设由本文件显式列出，便于与实际输入目录中的 `task.md`、数据字典和表头逐条核对；任何一条不符，下方“若不符的后果”就是实际会发生的失效方式。
 
 ## 1. 表与文件名
 
@@ -30,14 +30,14 @@
 
 ## 3. 缺失哨兵词表（`rules.missing_tokens`）
 
-| 级别 | 已收录取值 | 若真实案例出现词表外取值 |
+| 级别 | 已收录取值 | 若实际输入出现词表外取值 |
 |-|-|-|
 | `below_lod` | `<LOD`、`<lod`、`<0.05`、`<0.01`、`<0.1`、`<0.02`、`ND`、`nd`、`N.D.`、`未检出`、`低于检出限`，以及任意 `<数值` | 落入 `unmapped_tokens`，按 `not_measured` 处理并在 flags 列出 |
 | `not_measured` | `NM`、`nm`、`未测`、`未检测`、`-`、`--`、`not measured`、`NOT_MEASURED` | 同上 |
 | `entry_missing` | 空串、空白、`NA`、`N/A`、`na`、`n/a`、`NULL`、`null`、`None`、`?`、`-999`、`-999.0`、`-9999`、`#N/A`（注：正的可解析数值 9999 不按缺失哨兵处理，先进入数值解析与量程判定，超出 `valid_range` 时标 `invalid_range` 并保留原值）、`nan`、`NaN` | 同上 |
 | `true_zero` | 无词表；由 `zero_is_valid` 决定 | — |
 
-**词表外取值不会被静默处理**：写进 `result.json` 的 `unmapped_tokens.tokens`（token → 出现次数）与 `flags` 的 `unmapped_tokens:N`，`qc_report.json` 里附前 50 条原始行样例。这是本轮按主控第 1 条补的兜底。
+**词表外取值不会被静默处理**：写进 `result.json` 的 `unmapped_tokens.tokens`（token → 出现次数）与 `flags` 的 `unmapped_tokens:N`，`qc_report.json` 里附前 50 条原始行样例。这是词表外取值的统一兜底处理。
 
 ## 4. 指标与量纲（`rules.analytes`，共 11 个）
 
@@ -57,11 +57,11 @@
 
 指标名同义词表（`key_normalization.analyte.alias`）已收录：硝酸盐氮/NO3、氨氮/NH4、总磷/TOTALP、化学需氧量/CODCr、悬浮物/SS、铜、铅、锌、电导率/COND、浊度/TURBIDITY、酸碱度。
 
-**指标名不在表内**：`status=unmapped_analyte`，该行不进 clean 表直接进 rejects，不做任何猜测性换算。若真实案例的指标集与本表不同，这是最先失效的一环。
+**指标名不在表内**：`status=unmapped_analyte`，该行不进 clean 表直接进 rejects，不做任何猜测性换算。若实际输入的指标集与本表不同，这是最先失效的一环。
 
 ## 5. 单位换算
 
-`rules.unit_aliases` 收录 mg/L、ug/L、μg/L、mg-N/L、ppm、ppb、NTU、uS/cm 等写法及倍率。不可识别的单位（如 `mg/kg dw`）判 `excluded_unit`，该行不参与统计，`qc_report.unmapped_tokens` 不覆盖这一项，而是 `anomalies.excluded_unit_rows`。
+`rules.unit_aliases` 收录 mg/L、ug/L、μg/L、mg-N/L、ppm、ppb、NTU、uS/cm 等写法及倍率。无法识别的未知单位保留原值与原单位，`status=ok`、`unit_status=ok`，写 `qc_flags=unit_unknown_kept_raw|unit_basis=observed_unconverted|unit_converted=false`，`qc_report.anomalies.unit_unknown_kept_rows` 计数；单位可识别但基质量纲不兼容（如干重 `mg/kg dw` 对水样 mg/L）沿用 `excluded_unit`，该行不参与统计，`qc_report.unmapped_tokens` 不覆盖这一项，而是 `anomalies.excluded_unit_rows`。
 
 ## 6. 主键归一化
 
@@ -75,7 +75,7 @@
 
 ## 7. 已知的假设风险排序
 
-如果主控对照题面后发现不符，按以下顺序失效：
+如果实际输入与下列假设不符，按以下顺序失效：
 
 1. **指标集合不同**（第 4 节）→ 全部行 `unmapped_analyte`，输出 0 行，`status=ok` 但 clean.csv 空；
 2. **缺失词表缺项**（第 3 节）→ 不致命，落 `unmapped_tokens`，但四态统计会偏向 `not_measured`；
@@ -83,4 +83,4 @@
 4. **表名不同**（第 1 节）→ 直接 `status=failed`；
 5. **列名不同**（第 2 节）→ 四级匹配多半能接住，接不住时低置信告警。
 
-前 1、3 两项若与题面不符，效果分会明显下降；具体下界估计写在 `audit/scorecard.csv` 与 `SUBMISSION.md` 的"下界估计"一节。
+前 1、3 两项若与实际输入不符，清洗结果会明显受影响；对应风险记录见 `audit/scorecard.csv` 与 `SUBMISSION.md` 的已知边界说明。

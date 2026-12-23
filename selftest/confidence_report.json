@@ -7,39 +7,36 @@
       "target": 0.55,
       "actual_confidence": 0.55,
       "unknown_analyte_ratio": 0.875,
-      "status": "partial",
+      "status": "ok",
       "rc": 0,
       "confidence": 0.55,
       "threshold": 0.6,
-      "applied": true,
-      "requires_review_n": 2,
-      "requires_review_targets": [
-        "unit_raw",
-        "analyte"
-      ],
+      "applied": false,
+      "requires_review_n": 0,
+      "requires_review_targets": [],
       "contract_missing": [],
-      "field_count": 19,
-      "triggered_by": [
-        "unknown_analyte_rate=0.875>0.5"
+      "field_count": 21,
+      "triggered_by": [],
+      "reference_signals": [
+        "unknown_analyte_rate=0.875>0.5",
+        "weighted_input_confidence=0.550<0.6"
       ]
     },
     {
       "target": 0.6,
       "actual_confidence": 0.6,
       "unknown_analyte_ratio": 0.625,
-      "status": "partial",
+      "status": "ok",
       "rc": 0,
       "confidence": 0.6,
       "threshold": 0.6,
-      "applied": true,
-      "requires_review_n": 2,
-      "requires_review_targets": [
-        "unit_raw",
-        "analyte"
-      ],
+      "applied": false,
+      "requires_review_n": 0,
+      "requires_review_targets": [],
       "contract_missing": [],
-      "field_count": 19,
-      "triggered_by": [
+      "field_count": 21,
+      "triggered_by": [],
+      "reference_signals": [
         "unknown_analyte_rate=0.625>0.5"
       ]
     },
@@ -55,8 +52,9 @@
       "requires_review_n": 0,
       "requires_review_targets": [],
       "contract_missing": [],
-      "field_count": 19,
-      "triggered_by": []
+      "field_count": 21,
+      "triggered_by": [],
+      "reference_signals": []
     }
   ],
   "checks": [
@@ -66,8 +64,8 @@
       "trigger_matches_design": true,
       "contract_12_fields": true,
       "review_implies_partial": true,
-      "status": "partial",
-      "applied": true
+      "status": "ok",
+      "applied": false
     },
     {
       "target": 0.6,
@@ -75,8 +73,8 @@
       "trigger_matches_design": true,
       "contract_12_fields": true,
       "review_implies_partial": true,
-      "status": "partial",
-      "applied": true
+      "status": "ok",
+      "applied": false
     },
     {
       "target": 0.65,
@@ -93,24 +91,26 @@
     {
       "mode": "unit_dead",
       "confidence": 0.7,
-      "applied": true,
-      "triggered_by": [
+      "applied": false,
+      "triggered_by": [],
+      "reference_signals": [
         "unit_parseable_rate=0.000<0.5"
       ],
-      "requires_review_n": 1,
-      "status": "partial",
+      "requires_review_n": 0,
+      "status": "ok",
       "expect_dim": "unit_parseable_rate",
       "ok": true
     },
     {
       "mode": "analyte_dead",
       "confidence": 0.8,
-      "applied": true,
-      "triggered_by": [
+      "applied": false,
+      "triggered_by": [],
+      "reference_signals": [
         "unknown_analyte_rate=1.000>0.5"
       ],
-      "requires_review_n": 1,
-      "status": "partial",
+      "requires_review_n": 0,
+      "status": "ok",
       "expect_dim": "unknown_analyte_rate",
       "ok": true
     }

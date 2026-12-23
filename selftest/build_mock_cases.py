@@ -1,7 +1,7 @@
-"""生成题 A 的自测夹具与金标准。
+"""生成科研数据清洗的自测夹具与金标准。
 
 所有夹具均为**合成数据**（case.json 里 provenance=synthetic），用于自测与演示，
-不代表平台下发的真实案例；平台案例数据本地不可获取。
+仅用于本机自测，不代表外部实际输入；夹具与金标准均由本生成器同步产生。
 
 用法：
     python build_mock_cases.py --out <fixtures 目录>
@@ -562,7 +562,7 @@ TASK_MD = """# 任务：科研数据清洗
 4. 输出 clean.csv、qc_report.json、rules.yaml、manifest.json、run.jsonl、result.json。
 5. 报告数字必须与清洗结果表逐项一致。
 
-## 判分关注
+## 验收关注
 字段级规则与依据、结果正确性、可复跑、报告一致性。
 """
 
@@ -782,7 +782,7 @@ def build_suite(out_dir: Path) -> list[dict]:
 
 def main() -> int:
     global BASE_SEED
-    parser = argparse.ArgumentParser(description="生成题 A 自测夹具与金标准")
+    parser = argparse.ArgumentParser(description="生成科研数据清洗自测夹具与金标准")
     parser.add_argument("--out", default=str(HERE / "fixtures"))
     parser.add_argument(
         "--seed",

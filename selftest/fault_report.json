@@ -82,9 +82,11 @@
     {
       "scenario": "unit_unknown",
       "ok": true,
-      "status": "partial",
-      "excluded_unit_rows": 468,
-      "ph_marked_as_excluded": 0,
+      "status": "ok",
+      "unit_unknown_kept_rows": 468,
+      "excluded_unit_rows": 0,
+      "preserved_value_rows": 417,
+      "ph_marked_as_unknown": 0,
       "rc": 0
     },
     {

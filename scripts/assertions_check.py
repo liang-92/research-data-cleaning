@@ -146,7 +146,7 @@ CHECKS = {
     "review_implies_partial": check_review_implies_partial,
 }
 
-# 断言清单：claim 必须与 SKILL.md 的字面表述对得上，id 稳定，便于评审逐条核。
+# 断言清单：claim 必须与 SKILL.md 的字面表述对得上，id 稳定，便于使用者逐条核。
 ASSERTIONS = [
     {"id": "AS-1", "claim": "登记表缺失时跳过对齐、不产出 batch 列（且不得按列名删有值列）", "checks": ["no_batch_without_register", "keep_batch_when_has_value"]},
     {"id": "AS-2", "claim": "value_stat_lower 默认不产出，只有 --emit-stat-lower 才产出", "checks": ["no_stat_lower_by_default"]},

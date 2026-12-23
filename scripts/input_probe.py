@@ -1,6 +1,6 @@
 """输入形态探测与表格抽取。
 
-题面给的是"已发表汇总表的转录"，随包工具里有 pdf-text-tool / pdf-render-tool /
+输入常为"已发表汇总表的转录"，可用工具包括 PDF 文本抽取、渲染与 OCR；
 ocr-tool，说明表格很可能是版面形式（PDF 或扫描图），不是现成 CSV。
 只吃 CSV 的入口遇到 PDF 案例会静默输出 0 行——这是最贵的一类失败。
 
@@ -223,11 +223,32 @@ def _suggest_delimiter(head: str) -> tuple[str, str]:
     return best, f"'{best}'（首行命中 {best_n} 处）"
 
 
+def _collect_input_files(input_dir: Path) -> list[Path]:
+    """递归收集输入文件，优先非 _extracted 的原生文件；跳过隐藏目录与缓存。"""
+    all_files = []
+    for p in sorted(input_dir.rglob("*")):
+        if not p.is_file():
+            continue
+        rel_parts = p.relative_to(input_dir).parts
+        if any(part in {"__pycache__", ".git"} or part.startswith(".") for part in rel_parts):
+            continue
+        all_files.append(p)
+    primary = [p for p in all_files if "_extracted" not in p.relative_to(input_dir).parts]
+    return primary if primary else all_files
+
+
+def _rel_name(path: Path, input_dir: Path) -> str:
+    try:
+        return path.relative_to(input_dir).as_posix()
+    except ValueError:
+        return path.name
+
+
 def probe_inputs(input_dir: Path, delimiter: str | None = None, single_column_ok: bool = False) -> dict:
     input_dir = Path(input_dir)
     # 允许把 `U+FF1B` / `0xFF1B` / `FF1B` 也当分隔符传进来，避免全角字符被终端吃掉
     delimiter = _resolve_delimiter(delimiter)
-    files = [p for p in sorted(input_dir.iterdir()) if p.is_file()]
+    files = _collect_input_files(input_dir)
     tabular = [p for p in files if p.suffix.lower() in TABULAR]
     excels = [p for p in files if p.suffix.lower() in EXCEL]
     pdfs = [p for p in files if p.suffix.lower() in PDF]
@@ -235,12 +256,12 @@ def probe_inputs(input_dir: Path, delimiter: str | None = None, single_column_ok
 
     report: dict = {
         "input_dir": ".",
-        "files": [{"name": p.name, "suffix": p.suffix.lower(), "bytes": p.stat().st_size} for p in files],
+        "files": [{"name": _rel_name(p, input_dir), "suffix": p.suffix.lower(), "bytes": p.stat().st_size} for p in files],
         "formats": {
-            "tabular": [p.name for p in tabular],
-            "excel": [p.name for p in excels],
-            "pdf": [p.name for p in pdfs],
-            "image": [p.name for p in images],
+            "tabular": [_rel_name(p, input_dir) for p in tabular],
+            "excel": [_rel_name(p, input_dir) for p in excels],
+            "pdf": [_rel_name(p, input_dir) for p in pdfs],
+            "image": [_rel_name(p, input_dir) for p in images],
         },
         "path": "none",
         "tool": "",
@@ -269,6 +290,8 @@ def probe_inputs(input_dir: Path, delimiter: str | None = None, single_column_ok
         # 这里先量一下首行能切出几列，切不出两列就要求人工指定分隔符，不硬着头皮跑。
         # 单列是合法形态（长表、键值对、逐行日志），由 --single-column-ok 显式放行。
         cands = [",", "\t", ";", "|"] if not delimiter else [delimiter]
+        unresolved = []
+        resolved_any = False
         for path in tabular:
             try:
                 head = path.read_text(encoding="utf-8", errors="replace").splitlines()[0]
@@ -276,20 +299,24 @@ def probe_inputs(input_dir: Path, delimiter: str | None = None, single_column_ok
                 continue
             width = max(head.count(ch) for ch in cands) + 1
             report.setdefault("delimiter_check", []).append(
-                {"file": path.name, "columns": width, "candidates": cands, "override": delimiter}
+                {"file": _rel_name(path, input_dir), "columns": width, "candidates": cands, "override": delimiter}
             )
             if width >= 2 or single_column_ok:
+                resolved_any = True
                 continue
+            unresolved.append((path, head))
+        if unresolved and not resolved_any:
+            path, head = unresolved[0]
             report["blocked"] = True
             report["confidence"] = 0.0
             report["notes"].append(
-                f"delimiter_not_resolved:{path.name} 首行切不出两列（疑似全角标点或异常分隔符），"
+                f"delimiter_not_resolved:{_rel_name(path, input_dir)} 首行切不出两列（疑似全角标点或异常分隔符），"
                 "拒绝按单列清洗"
             )
             delim_char, delim_hint = _suggest_delimiter(head)
             report["recovery"] = {
                 "reason": "delimiter_not_resolved",
-                "file": path.name,
+                "file": _rel_name(path, input_dir),
                 "first_line": head[:200],
                 "options": [
                     {
@@ -309,6 +336,10 @@ def probe_inputs(input_dir: Path, delimiter: str | None = None, single_column_ok
                     },
                 ],
             }
+        elif unresolved:
+            report["notes"].append(
+                "部分候选表首行切不出多列，但已有可读主表，未阻断流程：" + ", ".join(_rel_name(p, input_dir) for p, _ in unresolved)
+            )
         return report
 
     if excels:
@@ -318,7 +349,7 @@ def probe_inputs(input_dir: Path, delimiter: str | None = None, single_column_ok
         for idx, book in enumerate(excels):
             dest = extracted_dir / ("measurements.csv" if idx == 0 else f"table{idx + 1}.csv")
             n_rows, n_cols, engine = excel_to_csv(book, dest)
-            tables.append({"source": book.name, "dest": dest.name, "rows": n_rows, "cols": n_cols, "engine": engine})
+            tables.append({"source": _rel_name(book, input_dir), "dest": dest.name, "rows": n_rows, "cols": n_cols, "engine": engine})
         report["path"] = "excel"
         report["tool"] = tables[0]["engine"] if tables else ""
         report["tables"] = tables
@@ -355,7 +386,7 @@ def probe_inputs(input_dir: Path, delimiter: str | None = None, single_column_ok
         n_rows, n_cols = write_csv(rows, extracted_dir / name)
         report["tables"].append(
             {
-                "source": pdf.name,
+                "source": _rel_name(pdf, input_dir),
                 "out": f"_extracted/{name}",
                 "tool": tool,
                 "rows": n_rows,

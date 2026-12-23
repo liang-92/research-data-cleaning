@@ -1,6 +1,6 @@
 {
-  "report": "quality_rating_task_a",
-  "scale": "四项各 1-5 分",
+  "report": "quality_rating",
+  "scale": "四项各 1-5 级",
   "cases": [
     {
       "case": "case-01-normal",
@@ -185,8 +185,8 @@
       "reconciliation_claims_checked": 50,
       "reconciliation_claims_passed": 50,
       "reconciliation_mismatches_detected": 4,
-      "consistency_checks_total": 331,
-      "consistency_passed_total": 331,
+      "consistency_checks_total": 340,
+      "consistency_passed_total": 340,
       "report_recompute_checked_total": 118,
       "report_recompute_passed_total": 118,
       "cleaning_decision_checks_total": 48,
@@ -437,7 +437,10 @@
                     "true_zero": 3,
                     "not_measured": 1,
                     "below_lod": 1
-                  }
+                  },
+                  "1. 指标与标准": {},
+                  "3.": {},
+                  "5.": {}
                 },
                 "level_totals": {
                   "below_lod": 18,
@@ -484,6 +487,11 @@
               "decisions": {
                 "unit_conversions": [
                   {
+                    "from": "FNU",
+                    "to": "NTU",
+                    "rows": 20
+                  },
+                  {
                     "from": "mS/cm",
                     "to": "uS/cm",
                     "rows": 18
@@ -494,15 +502,25 @@
                     "rows": 46
                   },
                   {
+                    "from": "ppb",
+                    "to": "ug/L",
+                    "rows": 16
+                  },
+                  {
+                    "from": "ppm",
+                    "to": "mg/L",
+                    "rows": 43
+                  },
+                  {
                     "from": "ug/L",
                     "to": "mg/L",
                     "rows": 71
                   }
                 ],
-                "unit_conversion_rows": 135,
+                "unit_conversion_rows": 214,
                 "excluded_unit_rows": 2,
                 "invalid_range_rows": 3,
-                "unresolved_unit_rows": 2,
+                "unresolved_unit_rows": 0,
                 "outlier_flagged": 33,
                 "outlier_counts": {
                   "retain": 33,
@@ -772,8 +790,8 @@
         },
         "consistency": {
           "status": "pass",
-          "checked": 113,
-          "passed": 113,
+          "checked": 116,
+          "passed": 116,
           "failed": 0,
           "report_recompute_checked": 42,
           "report_recompute_passed": 42,
@@ -991,7 +1009,10 @@
                   "TURB": {
                     "observed": 11,
                     "below_lod": 1
-                  }
+                  },
+                  "1. 指标与标准": {},
+                  "3.": {},
+                  "5.": {}
                 },
                 "level_totals": {
                   "below_lod": 4,
@@ -1038,6 +1059,11 @@
               "decisions": {
                 "unit_conversions": [
                   {
+                    "from": "FNU",
+                    "to": "NTU",
+                    "rows": 7
+                  },
+                  {
                     "from": "mS/cm",
                     "to": "uS/cm",
                     "rows": 5
@@ -1048,15 +1074,25 @@
                     "rows": 14
                   },
                   {
+                    "from": "ppb",
+                    "to": "ug/L",
+                    "rows": 2
+                  },
+                  {
+                    "from": "ppm",
+                    "to": "mg/L",
+                    "rows": 7
+                  },
+                  {
                     "from": "ug/L",
                     "to": "mg/L",
                     "rows": 16
                   }
                 ],
-                "unit_conversion_rows": 35,
+                "unit_conversion_rows": 51,
                 "excluded_unit_rows": 1,
                 "invalid_range_rows": 1,
-                "unresolved_unit_rows": 1,
+                "unresolved_unit_rows": 0,
                 "outlier_flagged": 12,
                 "outlier_counts": {
                   "retain": 12,
@@ -1298,8 +1334,8 @@
         },
         "consistency": {
           "status": "pass",
-          "checked": 109,
-          "passed": 109,
+          "checked": 112,
+          "passed": 112,
           "failed": 0,
           "report_recompute_checked": 38,
           "report_recompute_passed": 38,
@@ -1561,7 +1597,10 @@
                     "below_lod": 3,
                     "invalid_range": 1,
                     "not_measured": 1
-                  }
+                  },
+                  "1. 指标与标准": {},
+                  "3.": {},
+                  "5.": {}
                 },
                 "level_totals": {
                   "below_lod": 30,
@@ -1608,6 +1647,11 @@
               "decisions": {
                 "unit_conversions": [
                   {
+                    "from": "FNU",
+                    "to": "NTU",
+                    "rows": 17
+                  },
+                  {
                     "from": "mS/cm",
                     "to": "uS/cm",
                     "rows": 21
@@ -1618,15 +1662,25 @@
                     "rows": 47
                   },
                   {
+                    "from": "ppb",
+                    "to": "ug/L",
+                    "rows": 12
+                  },
+                  {
+                    "from": "ppm",
+                    "to": "mg/L",
+                    "rows": 35
+                  },
+                  {
                     "from": "ug/L",
                     "to": "mg/L",
                     "rows": 63
                   }
                 ],
-                "unit_conversion_rows": 131,
+                "unit_conversion_rows": 195,
                 "excluded_unit_rows": 5,
                 "invalid_range_rows": 6,
-                "unresolved_unit_rows": 5,
+                "unresolved_unit_rows": 0,
                 "outlier_flagged": 39,
                 "outlier_counts": {
                   "retain": 39,
@@ -1869,8 +1923,8 @@
         },
         "consistency": {
           "status": "pass",
-          "checked": 109,
-          "passed": 109,
+          "checked": 112,
+          "passed": 112,
           "failed": 0,
           "report_recompute_checked": 38,
           "report_recompute_passed": 38,

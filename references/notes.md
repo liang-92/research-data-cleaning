@@ -52,7 +52,7 @@
 | ok | 通过全部检查 |
 | flagged_outlier | 指标×批次组内 3×IQR 判为离群，仅标记未删除 |
 | invalid_range | 超出方法量程，判为录入错误（如小数点错位），value 保留供复核 |
-| excluded_unit | 单位无法识别或与指标量纲不兼容，不参与统计 |
+| excluded_unit | 单位可识别但与指标基质量纲不兼容（如干重 mg/kg dw 对水样 mg/L），不参与统计；无法识别的未知单位保留原单位与原值并标 `unit_unknown_kept_raw`、`unit_basis=observed_unconverted`、`unit_converted=false` |
 | unmapped_analyte | 指标名不在字典内，无法确定规则 |
 | key_unmatched_left | 样品号在登记表中不存在（仍输出，不丢弃） |
 | imputed_batch_median | 该行值来自规则允许的填补 |
@@ -118,7 +118,7 @@
 | g/L | g/L | 1 | 再经 g/L→mg/L ×1000 |
 | mS/cm | uS/cm | 1000 | SI 词头 |
 
-对每个指标，还要写明"哪些单位与它量纲兼容"。不兼容的单位一律 `excluded_unit`，绝不猜测换算。
+对每个指标，还要写明"哪些单位与它量纲兼容"。可识别但不兼容的单位一律 `excluded_unit`；无法识别的未知单位保留原值与原单位并写 `unit_unknown_kept_raw`、`unit_basis=observed_unconverted`、`unit_converted=false`，绝不猜测换算。
 
 ## 5. 缺失写法清单
 
@@ -215,7 +215,7 @@
 case_id, status, outputs, rows, columns, findings, uncertainties, schema_declared
 ```
 
-`schema_declared` 必须是数组，用于声明本次实际产出的字段清单，便于评审对照。
+`schema_declared` 必须是数组，用于声明本次实际产出的字段清单，便于使用者对照。
 `contract_guard.py` 会把 `contract_source` 记为 `default_schema`，可在报告里直接读到。
 
 ## 退出码

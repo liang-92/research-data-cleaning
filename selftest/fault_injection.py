@@ -329,32 +329,37 @@ def scenario_corrupted(workdir: Path) -> dict:
 def scenario_unit_unknown(workdir: Path) -> dict:
     inp = prepare(workdir, "unit-unknown")
     df = pd.read_csv(inp / "measurements.csv", dtype=str, keep_default_na=False)
-    # pH 是无量纲量，本就该留空单位；只对需要单位的指标写干重单位
+    # 真正不可归一的单位串：数值完整时应保留原单位与原值并可交付，不再整单降 partial。
     ph_mask = df["analyte"].str.strip().str.upper().isin(["PH", "酸碱度"])
-    df.loc[~ph_mask, "unit_raw"] = "mg/kg dw"
+    df.loc[~ph_mask, "unit_raw"] = "ZZQ/UL"
     df.to_csv(inp / "measurements.csv", index=False, encoding="utf-8")
     out = workdir / "unit-unknown" / "out"
     proc = run_pipeline(inp, out)
     result, qc = read_outputs(out)
     clean = pd.read_csv(out / "clean.csv", dtype=str, keep_default_na=False)
-    unknown = clean[clean["qc_flags"].str.contains("unit_unresolved|unit_incompatible", regex=True)]
-    ph_rows = int(unknown[unknown["analyte_norm"] == "PH"].shape[0])
-    triggers = ((result or {}).get("conservative_mode") or {}).get("triggered_by") or []
+    flagged = clean[clean["qc_flags"].str.contains("unit_unknown_kept_raw", regex=True)]
+    preserved = flagged[flagged["value"].astype(str).str.strip() != ""]
+    ph_flagged = int((flagged["analyte_norm"] == "PH").sum())
+    anomalies = (qc or {}).get("anomalies", {})
+    uncert = " ".join((result or {}).get("uncertainties") or [])
     ok = (
         proc["rc"] == 0
-        # 单位全废会命中单维下限、进保守模式，所以这里必须精确锁到 partial 且原因就是单位那一维。
-        # 只写 in {"ok","partial"} 等于只测"不崩"，防不住语义漂移。
-        and (result or {}).get("status") == "partial"
-        and any("unit_parseable_rate" in t for t in triggers)
-        and int((qc or {}).get("anomalies", {}).get("excluded_unit_rows", 0)) > 0
-        and ph_rows == 0
+        and (result or {}).get("status") == "ok"
+        and int(anomalies.get("unit_unknown_kept_rows", 0)) > 0
+        and int(anomalies.get("excluded_unit_rows", 0)) == 0
+        and len(preserved) > 0
+        and ph_flagged == 0
+        and "unit_converted=false" in " ".join(clean["qc_flags"].tolist())
+        and "未知单位" in uncert
     )
     return {
         "scenario": "unit_unknown",
         "ok": ok,
         "status": (result or {}).get("status"),
-        "excluded_unit_rows": (qc or {}).get("anomalies", {}).get("excluded_unit_rows"),
-        "ph_marked_as_excluded": ph_rows,
+        "unit_unknown_kept_rows": anomalies.get("unit_unknown_kept_rows"),
+        "excluded_unit_rows": anomalies.get("excluded_unit_rows"),
+        "preserved_value_rows": int(len(preserved)),
+        "ph_marked_as_unknown": ph_flagged,
         "rc": proc["rc"],
     }
 

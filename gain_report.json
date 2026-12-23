@@ -1,19 +1,17 @@
 {
   "scope": "同一批合成夹具（selftest/fixtures）上，naive 基线与 research-data-cleaning 的逐键对比",
-  "package_version": "0.8.8",
-  "arm_type": "non_agent_script_baseline",
-  "real_agent_arm": false,
-  "use_gain_local": 0,
+  "package_version": "0.8.11",
+  "comparison_scope": "local_script_baseline",
+  "assistant_run_measured": false,
   "usage_gain": 0,
-  "use_gain_status": "unverified",
   "usage_gain_status": "unverified",
-  "use_gain_note": "缺少真实同模型、同权限、同预算双 Agent 臂；本报告只是脚本基线与 skill 对照，不是 Agent 臂，usage_gain=0 且未验证，不写预计分或平台预测分",
+  "scope_note": "本报告仅记录本机脚本基线与技能脚本的同输入对照，未包含端到端助手实测；usage_gain 未验证，按 0 保留。",
   "golden_note": "夹具为合成数据（provenance=synthetic），金标准由生成器同步落盘，非事后补写",
   "comparison_protocol": {
     "value_tolerance": 0.0001,
     "key_normalization_applied_in_comparison": true,
     "manual_fix_rows_definition": "与金标准不一致的键数",
-    "rework_rounds_definition": "首次产出到可用的人工迭代轮次"
+    "rework_rounds_definition": "首次产出到可用所需的人工修订次数"
   },
   "cases": [
     {
@@ -28,7 +26,7 @@
         "imputed_rows": 0,
         "wrong_rows": 199,
         "rc": 0,
-        "seconds": 0.314,
+        "seconds": 0.463,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -71,7 +69,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 0.715,
+        "seconds": 1.07,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -111,7 +109,7 @@
         "imputed_rows": 0,
         "wrong_rows": 52,
         "rc": 0,
-        "seconds": 0.321,
+        "seconds": 0.451,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -154,7 +152,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 0.578,
+        "seconds": 0.957,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -191,7 +189,7 @@
         "value_accuracy": 0.0,
         "wrong_rows": 528,
         "rc": 1,
-        "seconds": 0.336,
+        "seconds": 0.491,
         "rework_rounds": 2,
         "manual_steps": 6,
         "field_coverage": {
@@ -238,7 +236,7 @@
         "imputed_rows": 0,
         "wrong_rows": 0,
         "rc": 0,
-        "seconds": 0.651,
+        "seconds": 1.091,
         "rework_rounds": 0,
         "manual_steps": 2,
         "field_coverage": {
@@ -284,8 +282,8 @@
     "manual_steps_reduced": 4,
     "field_coverage_baseline": 0.133333,
     "field_coverage_skill": 1.0,
-    "seconds_baseline_total": 0.971,
-    "seconds_skill_total": 1.944,
+    "seconds_baseline_total": 1.405,
+    "seconds_skill_total": 3.118,
     "report_consistency_baseline": "not_available",
     "report_consistency_skill": "pass"
   }
